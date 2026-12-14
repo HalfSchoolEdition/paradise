@@ -87,11 +87,10 @@ public final class ParadiseWeatherRenderer {
             // Sky aperture: the portal face itself is depth-tested when composited,
             // so testing against the surrounding world's depth here incorrectly
             // hides rain behind geometry on the far side of the aperture.
-            if (viewRotation == null) {
-                RenderSystem.enableDepthTest();
-            } else {
-                RenderSystem.disableDepthTest();
-            }
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(viewRotation == null
+                    ? org.lwjgl.opengl.GL11.GL_LEQUAL
+                    : org.lwjgl.opengl.GL11.GL_GREATER);
             RenderSystem.enableBlend();
             if (viewRotation != null) {
                 // The captured target is later composited as premultiplied
@@ -246,6 +245,7 @@ public final class ParadiseWeatherRenderer {
         } finally {
             RenderSystem.depthMask(true);
             RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);
             RenderSystem.enableCull();
             RenderSystem.disableBlend();
             RenderSystem.defaultBlendFunc();
@@ -290,12 +290,13 @@ public final class ParadiseWeatherRenderer {
         // overlapping, independently phased columns.
         double columnX = gridX + 0.5D;
         double columnZ = gridZ + 0.5D;
-        double topY = source.getY() - 0.001D;
+        double sourceTopY = source.getY() - 0.001D;
         double bottomY = cameraY - RENDER_RADIUS;
-        // The continuation only needs to bridge the visible weather volume
-        // below the aperture. Do not build a world-height quad from the block
-        // all the way to the minimum build height.
-        if (topY > cameraY + RENDER_RADIUS || topY <= bottomY + 0.05D) return;
+        // Clip the source column to the camera's vertical weather volume.
+        // If the camera moves far below the block, retain the segment around
+        // the camera instead of rejecting the entire continuation.
+        double topY = Math.min(sourceTopY, cameraY + RENDER_RADIUS);
+        if (topY <= bottomY + 0.05D) return;
         double verticalSpan = topY - bottomY;
 
         double topX = columnX - fallX * topY;
