@@ -77,15 +77,18 @@ public final class DigitalSkyPortalRenderer {
             FogRenderer.setupFog(context.camera, FogRenderer.FogMode.FOG_SKY,
                     renderDistance, hasSpecialFog, context.partialTick);
 
-            Matrix4f skyRotation = new Matrix4f().rotation(context.camera.rotation().conjugate(new Quaternionf()));
+            // Paradise's renderSky mixin already applies the inverse camera
+            // rotation to its sky geometry. Keep the global model-view matrix
+            // neutral here so the camera orientation is applied exactly once.
+            Matrix4f skyFrustum = new Matrix4f();
             var modelViewStack = RenderSystem.getModelViewStack();
             modelViewStack.pushMatrix();
             try {
-                modelViewStack.set(skyRotation);
+                modelViewStack.identity();
                 RenderSystem.applyModelViewMatrix();
                 RenderSystem.setShader(GameRenderer::getPositionShader);
                 context.renderer.renderSky(
-                        skyRotation,
+                        skyFrustum,
                         context.projectionMatrix,
                         context.partialTick,
                         context.camera,
