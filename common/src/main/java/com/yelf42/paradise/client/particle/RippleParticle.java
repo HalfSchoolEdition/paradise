@@ -5,7 +5,7 @@ import com.yelf42.paradise.dimensions.settings.Color4f;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 
@@ -69,7 +69,7 @@ public final class RippleParticle extends TextureSheetParticle {
         return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
 
-    public static final class Factory implements ParticleProvider<SimpleParticleType> {
+    public static final class Factory implements ParticleProvider<ColorParticleOption> {
         private final SpriteSet sprites;
 
         public Factory(SpriteSet sprites) {
@@ -77,14 +77,12 @@ public final class RippleParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-            // Digital Sky blocks send their own preset color with the particle
-            // event, so adjacent blocks can produce differently tinted ripples.
+        public Particle createParticle(ColorParticleOption options, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
             Color4f color = new Color4f(
-                    Mth.clamp((float) xSpeed, 0.0F, 1.0F),
-                    Mth.clamp((float) ySpeed, 0.0F, 1.0F),
-                    Mth.clamp((float) zSpeed, 0.0F, 1.0F),
-                    1.0F
+                    options.getRed(),
+                    options.getGreen(),
+                    options.getBlue(),
+                    options.getAlpha()
             );
             return new RippleParticle(level, x, y, z, color, sprites);
         }
