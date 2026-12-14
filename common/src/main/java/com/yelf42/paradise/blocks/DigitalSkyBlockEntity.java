@@ -1,6 +1,7 @@
 package com.yelf42.paradise.blocks;
 
 import com.mojang.serialization.DataResult;
+import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -46,7 +47,7 @@ public class DigitalSkyBlockEntity extends BlockEntity {
         visualSettings = null;
         if (tag.contains("visual_settings")) {
             VisualSettings.CODEC.parse(NbtOps.INSTANCE, tag.get("visual_settings"))
-                    .resultOrPartial(message -> LOGGER.warn("Could not load Digital Sky settings at {}: {}", worldPosition, message))
+                    .resultOrPartial(message -> Paradise.LOGGER.warn("Could not load Digital Sky settings at {}: {}", worldPosition, message))
                     .ifPresent(settings -> visualSettings = settings);
         }
     }
