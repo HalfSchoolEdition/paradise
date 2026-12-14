@@ -108,6 +108,21 @@ public final class DigitalSkyPortalRenderer {
                         lowerSkyPose, context.partialTick, minecraft.level,
                         (float) cameraPosition.y, settings
                 );
+
+                // Precipitation belongs to the captured opening, not the surrounding
+                // world. Drawing it into this target makes it visible only on the
+                // Digital Sky block faces that sample this texture.
+                settings.weatherSettings().ifPresent(weather ->
+                        ParadiseWeatherRenderer.render(
+                                minecraft.gameRenderer.lightTexture(),
+                                minecraft.level,
+                                context.partialTick,
+                                cameraPosition.x, cameraPosition.y, cameraPosition.z,
+                                weather,
+                                context.camera.rotation().conjugate(new Quaternionf())
+                        )
+                );
+
                 RenderSystem.enableCull();
                 RenderSystem.disableBlend();
             } finally {
