@@ -73,13 +73,10 @@ public final class ParadiseWeatherRenderer {
         lightTexture.turnOnLightLayer();
 
         try {
-            // Normal world precipitation remains depth-tested. Portal captures draw
-            // precipitation over the separately rendered lower-sky horizon.
-            if (viewRotation == null) {
-                RenderSystem.enableDepthTest();
-            } else {
-                RenderSystem.disableDepthTest();
-            }
+            // Both ordinary and captured precipitation use real scene depth.
+            // A captured pass supplies the main world's copied depth attachment,
+            // so world geometry—not a heightmap approximation—occludes its rain.
+            RenderSystem.enableDepthTest();
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.depthMask(false);
