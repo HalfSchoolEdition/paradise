@@ -1,7 +1,6 @@
 package com.yelf42.paradise.blocks;
 
 import com.mojang.serialization.MapCodec;
-import com.yelf42.paradise.registry.ModBlocks;
 import com.yelf42.paradise.registry.ModPackets;
 import com.yelf42.paradise.registry.ModParticles;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
