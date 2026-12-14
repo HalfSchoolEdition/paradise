@@ -134,12 +134,10 @@ public final class ParadiseWeatherRenderer {
                     double clipLeft;
                     double clipRight;
 
-                    if (viewRotation != null) {
-                        // Captured weather belongs to the Digital Sky environment.
-                        // Do not let roofs or terrain in the surrounding world clip it.
-                        clipLeft = 1.0D;
-                        clipRight = 1.0D;
-                    } else if (simpleClipping) {
+                    // Use the same terrain clipping for normal rain and captured
+                    // Digital Sky rain. The capture changes only the view transform;
+                    // it must not change where a world-anchored rain column ends.
+                    if (simpleClipping) {
                         int surfaceY = getSurfaceHeight(level, Mth.floor(cameraColumnX), Mth.floor(cameraColumnZ));
 
                         double clip = clamp((topY - surfaceY) / verticalSpan);
