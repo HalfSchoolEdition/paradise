@@ -250,7 +250,7 @@ public final class ParadiseWeatherRenderer {
                     int surfaceY = getSurfaceHeight(level, Mth.floor(startX), Mth.floor(startZ));
                     if (surfaceY >= topY) continue;
 
-                    double verticalSpan = Math.min(64.0D, topY - surfaceY);
+                    double verticalSpan = topY - surfaceY;
                     if (verticalSpan <= 0.05D) continue;
 
                     double driftX = fallX * verticalSpan;
