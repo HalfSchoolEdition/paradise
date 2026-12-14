@@ -5,6 +5,8 @@ import com.yelf42.paradise.dimensions.settings.Color4f;
 import com.yelf42.paradise.dimensions.settings.FogSettings;
 import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
 import com.yelf42.paradise.dimensions.settings.WeatherSettings;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -38,13 +40,16 @@ public abstract class FogRendererMixin {
         if (paradise$hasVanillaEffectFog(camera)) return;
 
         ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
-
-        if (dimensionSettings == null) return;
+        VisualSettings visual = DigitalSkyPortalRenderer.activeSettings();
+        if (visual == null) {
+            if (dimensionSettings == null) return;
+            visual = dimensionSettings.visualSettings();
+        }
 
         FogType fluid = camera.getFluidInCamera();
 
         if (fluid == FogType.WATER) {
-            int waterColor = dimensionSettings.visualSettings().tintSettings().waterColor();
+            int waterColor = visual.tintSettings().waterColor();
 
             paradise$setFogColor(
                     ((waterColor >> 16) & 0xFF) / 255.0F,
@@ -55,7 +60,7 @@ public abstract class FogRendererMixin {
 
         if (fluid != FogType.NONE) return;
 
-        FogSettings fog = paradise$getFogSettings(dimensionSettings);
+        FogSettings fog = visual.fogSettings().orElse(null);
         if (fog == null) return;
 
         Color4f color = fog.color();
@@ -71,9 +76,13 @@ public abstract class FogRendererMixin {
         if (level == null) return;
 
         ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
-        if (dimensionSettings == null) return;
+        VisualSettings visual = DigitalSkyPortalRenderer.activeSettings();
+        if (visual == null) {
+            if (dimensionSettings == null) return;
+            visual = dimensionSettings.visualSettings();
+        }
 
-        FogSettings fog = paradise$getFogSettings(dimensionSettings);
+        FogSettings fog = visual.fogSettings().orElse(null);
         if (fog == null || farPlaneDistance <= 0.0F) return;
 
         float end = Math.min(fog.end(), farPlaneDistance);
@@ -97,11 +106,6 @@ public abstract class FogRendererMixin {
         RenderSystem.clearColor(fogRed, fogGreen, fogBlue, 0.0F);
 
         RenderSystem.setShaderFogColor(fogRed, fogGreen, fogBlue, 1.0F);
-    }
-
-    @Unique
-    private static FogSettings paradise$getFogSettings(ParadiseDimensionSettings dimensionSettings) {
-        return dimensionSettings.visualSettings().fogSettings().orElse(null);
     }
 
     @Unique
