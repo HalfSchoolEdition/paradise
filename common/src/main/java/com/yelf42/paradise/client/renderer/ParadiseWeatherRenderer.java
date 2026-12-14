@@ -59,8 +59,15 @@ public final class ParadiseWeatherRenderer {
         double uvDriftY = uvDrift.y();
         double fallSpeed = settings.fallSpeed();
 
-        double verticalSpan = RENDER_RADIUS * 2.0D;
-        double topY = cameraY + RENDER_RADIUS;
+        // Portal captures need the complete world-space rain column. A camera-
+        // centered 20-block segment creates a visible gap between the portal
+        // texture and its underside continuation when the portal is farther away.
+        double topY = viewRotation != null
+                ? level.getMaxBuildHeight()
+                : cameraY + RENDER_RADIUS;
+        double verticalSpan = viewRotation != null
+                ? (double) level.getMaxBuildHeight() - level.getMinBuildHeight()
+                : RENDER_RADIUS * 2.0D;
 
         int centerX = Mth.floor(cameraX + fallX * cameraY);
         int centerZ = Mth.floor(cameraZ + fallZ * cameraY);
@@ -227,26 +234,38 @@ public final class ParadiseWeatherRenderer {
      * trajectory, per-cell seed, UV phase, width, and vertex generator as render().
      * The underside only clips the visible start of that existing rain column.
      */
+    /**
+     * Draws the part of an existing world-grid rain column below an exposed
+     * Digital Sky underside. The grid cell is derived from the block's
+     * intersection with the same wind-shifted rain lattice used by render().
+     */
+    public static long getSkyBlockColumnKey(BlockPos source, WeatherSettings settings) {
+        double fallX = settings.fallDirection().x();
+        double fallZ = settings.fallDirection().y();
+        int gridX = Mth.floor(source.getX() + fallX * source.getY() + 0.5D);
+        int gridZ = Mth.floor(source.getZ() + fallZ * source.getY() + 0.5D);
+        return BlockPos.asLong(gridX, 0, gridZ);
+    }
+
     public static void renderSkyBlockContinuation(LightTexture lightTexture, ClientLevel level, float partialTick,
                                                    double cameraX, double cameraY, double cameraZ,
                                                    BlockPos source, WeatherSettings settings) {
-        if (settings.type().getTexture() == null || cameraY >= source.getY()) return;
-
-        double columnX = source.getX() + 0.5D;
-        double columnZ = source.getZ() + 0.5D;
-        double cameraDx = columnX - settings.fallDirection().x() * cameraY - cameraX;
-        double cameraDz = columnZ - settings.fallDirection().y() * cameraY - cameraZ;
-        if (cameraDx * cameraDx + cameraDz * cameraDz > 32.0D * 32.0D) return;
+        if (settings.type().getTexture() == null) return;
 
         double fallX = settings.fallDirection().x();
         double fallZ = settings.fallDirection().y();
-        double topY = source.getY() - 0.01D;
+        int gridX = Mth.floor(source.getX() + fallX * source.getY() + 0.5D);
+        int gridZ = Mth.floor(source.getZ() + fallZ * source.getY() + 0.5D);
+
+        // This is the same rain lattice cell used by the portal capture. Do not
+        // anchor a new strip at the block center: that was the source of the
+        // overlapping, independently phased columns.
+        double columnX = gridX + 0.5D;
+        double columnZ = gridZ + 0.5D;
+        double topY = source.getY() - 0.001D;
         double verticalSpan = topY - level.getMinBuildHeight();
         if (verticalSpan <= 0.05D) return;
 
-        // The regular rain column is anchored at (columnX, columnZ) in its
-        // horizontal grid. Its position at this block's underside is therefore
-        // shifted by the same wind trajectory as the rest of that column.
         double topX = columnX - fallX * topY;
         double topZ = columnZ - fallZ * topY;
         double driftX = fallX * verticalSpan;
@@ -256,30 +275,30 @@ public final class ParadiseWeatherRenderer {
                 verticalSpan, driftX, driftZ, source, sourceColumnSurfaceY);
         if (clip <= 0.001D) return;
 
-        double relativeX = columnX - fallX * cameraY - cameraX;
-        double relativeZ = columnZ - fallZ * cameraY - cameraZ;
+        double cameraColumnX = columnX - fallX * cameraY;
+        double cameraColumnZ = columnZ - fallZ * cameraY;
+        double relativeX = cameraColumnX - cameraX;
+        double relativeZ = cameraColumnZ - cameraZ;
         double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
-        double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
-        double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
-
-        double time = (double) level.getGameTime() + partialTick;
-        int seedX = source.getX();
-        int seedZ = source.getZ();
-        double uInitial = hash01(seedX, seedZ, 0);
-        double uVelocity = signedHash(seedX, seedZ, 1) * settings.uvDrift().x();
-        double vInitial = hash01(seedX, seedZ, 2);
-        double vVelocity = signedHash(seedX, seedZ, 3) * settings.uvDrift().y();
-        double scroll = fract(time * settings.fallSpeed());
-        double uOffset = fract(uInitial + time * uVelocity);
-        double vOffset = fract(vInitial + scroll + time * vVelocity);
-
         double distanceRatio = distance / RENDER_RADIUS;
         int alpha = (int) Math.floor(clamp(
                 (1.0D - distanceRatio * distanceRatio) * 0.5D + 0.5D) * 255.0D);
         if (alpha <= 0) return;
 
-        int lightX = Mth.floor(columnX - fallX * cameraY);
-        int lightZ = Mth.floor(columnZ - fallZ * cameraY);
+        double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
+        double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
+
+        double time = (double) level.getGameTime() + partialTick;
+        double uInitial = hash01(gridX, gridZ, 0);
+        double uVelocity = signedHash(gridX, gridZ, 1) * settings.uvDrift().x();
+        double vInitial = hash01(gridX, gridZ, 2);
+        double vVelocity = signedHash(gridX, gridZ, 3) * settings.uvDrift().y();
+        double scroll = fract(time * settings.fallSpeed());
+        double uOffset = fract(uInitial + time * uVelocity);
+        double vOffset = fract(vInitial + scroll + time * vVelocity);
+
+        int lightX = Mth.floor(cameraColumnX);
+        int lightZ = Mth.floor(cameraColumnZ);
         LIGHT_POS.set(lightX, Math.max(getSurfaceHeight(level, lightX, lightZ),
                 Mth.floor(cameraY)), lightZ);
         int packedLight = LevelRenderer.getLightColor(level, LIGHT_POS);
