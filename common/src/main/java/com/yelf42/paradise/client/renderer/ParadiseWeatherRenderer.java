@@ -556,10 +556,10 @@ public final class ParadiseWeatherRenderer {
         double vBottomRight = bottomRightY * UV_SCALE + vOffset;
 
         // Top-left
-        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTop, alpha, packedLight, viewRotation);
+        addVertex(builder, topLeftX - cameraX, topLeftY - cameraY, topLeftZ - cameraZ, uOffset, vTop, alpha, packedLight, viewRotation);
 
         // Top-right
-        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTop, alpha, packedLight, viewRotation);
+        addVertex(builder, topRightX - cameraX, topRightY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTop, alpha, packedLight, viewRotation);
 
         // Bottom-right
         addVertex(builder, bottomRightX - cameraX, bottomRightY - cameraY, bottomRightZ - cameraZ, 1.0D + uOffset, vBottomRight, alpha, packedLight, viewRotation);
