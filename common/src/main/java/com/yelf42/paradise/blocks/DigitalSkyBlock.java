@@ -113,13 +113,11 @@ public class DigitalSkyBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
 
-    @Override
-    public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
-        super.fallOn(level, state, pos, entity, fallDistance);
-        if (!level.isClientSide || !ParadiseDimensionUtil.isParadiseDimension(level)) return;
-
-        // The block entity's VisualSettings are synchronized to the client.
-        // Read the colour locally rather than sending it through particle packets.
+    /**
+     * Resolves a ripple's tint from the client-side settings belonging to the
+     * Digital Sky block it is being spawned on.
+     */
+    public static Color4f getRippleColor(Level level, BlockPos pos) {
         VisualSettings visualSettings = null;
         if (level.getBlockEntity(pos) instanceof DigitalSkyBlockEntity skyBlock) {
             visualSettings = skyBlock.getVisualSettings();
@@ -131,10 +129,19 @@ public class DigitalSkyBlock extends BaseEntityBlock {
             }
         }
 
-        Color4f rippleColor = visualSettings == null
+        return visualSettings == null
                 ? new Color4f(1.0F, 1.0F, 1.0F, 1.0F)
                 : visualSettings.fogSettings().map(FogSettings::color)
                         .orElse(visualSettings.skySettings().skyColor());
+    }
+
+    @Override
+    public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
+        super.fallOn(level, state, pos, entity, fallDistance);
+        if (!level.isClientSide || !ParadiseDimensionUtil.isParadiseDimension(level)) return;
+
+        // Resolve the tint from this block's client-synchronized block entity.
+        Color4f rippleColor = getRippleColor(level, pos);
 
         Vec3 position = entity.getPosition(0);
         level.addParticle(
