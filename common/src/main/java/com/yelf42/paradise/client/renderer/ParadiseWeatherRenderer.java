@@ -37,10 +37,16 @@ public final class ParadiseWeatherRenderer {
         render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, null);
     }
 
-    /** Optional view rotation for off-screen captures with a neutral model-view matrix. */
+    /** Optional view rotation and projection for off-screen captures. */
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick,
                               double cameraX, double cameraY, double cameraZ, WeatherSettings settings,
                               org.joml.Quaternionf viewRotation) {
+        render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, viewRotation, null);
+    }
+
+    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick,
+                              double cameraX, double cameraY, double cameraZ, WeatherSettings settings,
+                              org.joml.Quaternionf viewRotation, org.joml.Matrix4f projectionMatrix) {
         if (settings.type().getTexture() == null) return;
 
         Vec2f fallDirection = settings.fallDirection();
@@ -158,6 +164,15 @@ public final class ParadiseWeatherRenderer {
                     }
 
                     if (clipLeft <= 0.001D && clipRight <= 0.001D) {
+                        continue;
+                    }
+
+                    // Cull rain columns wholly outside the captured view. The depth
+                    // test remains responsible for occlusion by nearer world blocks.
+                    if (viewRotation != null && projectionMatrix != null
+                            && isOutsideFrustum(cameraX, cameraY, cameraZ, topX, topZ, topY,
+                            verticalSpan, driftX, driftZ, widthX, widthZ,
+                            clipLeft, clipRight, viewRotation, projectionMatrix)) {
                         continue;
                     }
 
@@ -412,6 +427,44 @@ public final class ParadiseWeatherRenderer {
                 1.0D + uOffset, vBottom, alpha, packedLight, null);
         addVertex(builder, bottomLeftX - cameraX, bottomY - cameraY, bottomLeftZ - cameraZ,
                 uOffset, vBottom, alpha, packedLight, null);
+    }
+
+
+    private static boolean isOutsideFrustum(double cameraX, double cameraY, double cameraZ,
+                                            double topX, double topZ, double topY,
+                                            double verticalSpan, double driftX, double driftZ,
+                                            double widthX, double widthZ,
+                                            double clipLeft, double clipRight,
+                                            org.joml.Quaternionf viewRotation,
+                                            org.joml.Matrix4f projectionMatrix) {
+        double halfWidth = COLUMN_WIDTH * 0.5D;
+        double leftX = topX - widthX * halfWidth;
+        double leftZ = topZ - widthZ * halfWidth;
+        double rightX = topX + widthX * halfWidth;
+        double rightZ = topZ + widthZ * halfWidth;
+
+        double[][] corners = {
+                {leftX - cameraX, topY - cameraY, leftZ - cameraZ},
+                {rightX - cameraX, topY - cameraY, rightZ - cameraZ},
+                {leftX + driftX * clipLeft - cameraX, topY - verticalSpan * clipLeft - cameraY,
+                        leftZ + driftZ * clipLeft - cameraZ},
+                {rightX + driftX * clipRight - cameraX, topY - verticalSpan * clipRight - cameraY,
+                        rightZ + driftZ * clipRight - cameraZ}
+        };
+
+        boolean left = true, right = true, bottom = true, top = true, behind = true;
+        for (double[] corner : corners) {
+            org.joml.Vector3f view = viewRotation.transform(
+                    new org.joml.Vector3f((float) corner[0], (float) corner[1], (float) corner[2]));
+            org.joml.Vector4f clip = projectionMatrix.transform(
+                    new org.joml.Vector4f(view.x, view.y, view.z, 1.0F));
+            left &= clip.x < -clip.w;
+            right &= clip.x > clip.w;
+            bottom &= clip.y < -clip.w;
+            top &= clip.y > clip.w;
+            behind &= clip.w <= 0.0F;
+        }
+        return left || right || bottom || top || behind;
     }
 
     private static double getEdgeClipFraction(ClientLevel level, double startX, double startZ, double topY, double verticalSpan, double driftX, double driftZ) {
