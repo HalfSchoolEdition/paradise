@@ -1,24 +1,28 @@
 package com.yelf42.paradise.blocks;
 
 import com.mojang.serialization.MapCodec;
-import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.registry.ModBlocks;
+import com.yelf42.paradise.registry.ModPackets;
 import com.yelf42.paradise.registry.ModParticles;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-public class DigitalSkyBlock extends Block {
+public class DigitalSkyBlock extends BaseEntityBlock {
 
     public static final MapCodec<DigitalSkyBlock> CODEC = simpleCodec(DigitalSkyBlock::new);
 
@@ -26,15 +30,55 @@ public class DigitalSkyBlock extends Block {
         super(properties);
     }
 
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        // The sky portal is drawn by the block-entity renderer.
+        return RenderShape.INVISIBLE;
+    }
+
+    @Override
     public MapCodec<DigitalSkyBlock> codec() {
         return CODEC;
     }
 
     @Override
+    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new DigitalSkyBlockEntity(pos, state);
+    }
+
+    @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean digital = ParadiseDimensionUtil.isParadiseDimension(context.getLevel());
-        if (!digital) return null;
+        if (!ParadiseDimensionUtil.isParadiseDimension(context.getLevel())) return null;
         return super.getStateForPlacement(context);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
+            return InteractionResult.SUCCESS;
+        }
+
+        var dimensionSettings = ParadiseDimensionUtil.getSettings(serverLevel);
+        var defaultDimensionSettings = ParadiseDimensionUtil.getDefaultSettings(serverLevel);
+        if (dimensionSettings == null || defaultDimensionSettings == null) {
+            return InteractionResult.CONSUME;
+        }
+
+        if (!(serverLevel.getBlockEntity(pos) instanceof DigitalSkyBlockEntity blockEntity)) {
+            return InteractionResult.CONSUME;
+        }
+
+        var initial = blockEntity.getVisualSettings();
+        if (initial == null) initial = dimensionSettings.visualSettings();
+
+        serverPlayer.connection.send(new ClientboundCustomPayloadPacket(
+                new ModPackets.OpenDigitalSkyBlockSettingsPayload(
+                        pos,
+                        initial,
+                        defaultDimensionSettings.visualSettings()
+                )
+        ));
+        return InteractionResult.CONSUME;
     }
 
     @Override
@@ -51,6 +95,4 @@ public class DigitalSkyBlock extends Block {
                 0, 0, 0
         );
     }
-
-
 }
