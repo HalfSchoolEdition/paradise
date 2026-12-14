@@ -66,16 +66,6 @@ public final class ParadiseWeatherRenderer {
 
         double driftLength = Math.sqrt(driftX * driftX + driftZ * driftZ);
 
-        // Precipitation strips are vertical billboards: their width axis follows
-        // the camera's horizontal right vector in both the world and portal capture.
-        org.joml.Quaternionf cameraRotation = viewRotation != null
-                ? viewRotation.conjugate(new org.joml.Quaternionf())
-                : Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
-        org.joml.Vector3f cameraRight = cameraRotation.transform(new org.joml.Vector3f(1.0F, 0.0F, 0.0F));
-        double horizontalRightLength = Math.sqrt(cameraRight.x * cameraRight.x + cameraRight.z * cameraRight.z);
-        double billboardWidthX = horizontalRightLength > 0.001D ? cameraRight.x / horizontalRightLength : 1.0D;
-        double billboardWidthZ = horizontalRightLength > 0.001D ? cameraRight.z / horizontalRightLength : 0.0D;
-
         boolean simpleClipping = driftLength <= SIMPLE_CLIPPING_THRESHOLD;
 
         HEIGHT_CACHE.clear();
@@ -126,8 +116,17 @@ public final class ParadiseWeatherRenderer {
                         continue;
                     }
 
-                    double widthX = billboardWidthX;
-                    double widthZ = billboardWidthZ;
+                    // Match Paradise's original per-column billboard orientation:
+                    // each rain strip faces the camera from its own horizontal position.
+                    double widthX;
+                    double widthZ;
+                    if (distance > 0.001D) {
+                        widthX = relativeZ / distance;
+                        widthZ = -relativeX / distance;
+                    } else {
+                        widthX = 1.0D;
+                        widthZ = 0.0D;
+                    }
 
                     double topX = columnX - fallX * topY;
                     double topZ = columnZ - fallZ * topY;
@@ -135,7 +134,12 @@ public final class ParadiseWeatherRenderer {
                     double clipLeft;
                     double clipRight;
 
-                    if (simpleClipping) {
+                    if (viewRotation != null) {
+                        // Captured weather belongs to the Digital Sky environment.
+                        // Do not let roofs or terrain in the surrounding world clip it.
+                        clipLeft = 1.0D;
+                        clipRight = 1.0D;
+                    } else if (simpleClipping) {
                         int surfaceY = getSurfaceHeight(level, Mth.floor(cameraColumnX), Mth.floor(cameraColumnZ));
 
                         double clip = clamp((topY - surfaceY) / verticalSpan);
