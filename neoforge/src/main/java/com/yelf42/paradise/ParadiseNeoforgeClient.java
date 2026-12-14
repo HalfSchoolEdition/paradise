@@ -32,8 +32,9 @@ public class ParadiseNeoforgeClient {
     @SubscribeEvent
     public static void registerBlocks(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            ItemBlockRenderTypes.setRenderLayer(ModBlocks.DIGITAL_GRASS_BLOCK, RenderType.solid());
-            ItemBlockRenderTypes.setRenderLayer(ModBlocks.DIGITAL_GRASS_BARRIER, RenderType.solid());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.DIGITAL_GRASS_BLOCK, RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.DIGITAL_GRASS_BARRIER, RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.DIGITAL_GRASS_LAYER, RenderType.cutout());
 
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.DIGITAL_PILLAR, RenderType.solid());
 

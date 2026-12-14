@@ -41,8 +41,164 @@ configurations {
     }
 }
 
-artifacts {
-    commonJava sourceSets.main.java.sourceDirectories.singleFile
-    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+
+def generatedDigitalGrassOffsets = layout.buildDirectory.dir('generated/resources/digitalGrass')
+
+tasks.register('generateDigitalGrassOffsets') {
+    group = 'build'
+    description = 'Generate all the offset variants of the Digital Grass Anim.'
+
+    def overlaySource = file('src/main/resources/assets/paradise/textures/block/digital_grass_overlay.png')
+    inputs.file(overlaySource)
+    outputs.dir(generatedDigitalGrassOffsets)
+
+    doLast {
+        def outputRoot = generatedDigitalGrassOffsets.get().asFile
+        def textureDir = new File(outputRoot, 'assets/paradise/textures/block')
+        def modelDir = new File(outputRoot, 'assets/paradise/models/block/grass')
+        def blockstateDir = new File(outputRoot, 'assets/paradise/blockstates')
+        textureDir.mkdirs()
+        modelDir.mkdirs()
+        blockstateDir.mkdirs()
+
+        def frameSequence = (16..0).toList()
+        (0..7).each { offset ->
+            def textureName = "digital_grass_overlay${offset}"
+            copy {
+                from overlaySource
+                into textureDir
+                rename { "${textureName}.png" }
+            }
+
+            def refresh = false
+
+            def frames = []
+            if (offset > 0) {
+                def restTime = offset * 80
+                def restIntervals = (int) Math.ceil(restTime / 5.0)
+                restIntervals.times { interval ->
+                    def intervalTime = Math.min(5, restTime - (interval * 5))
+                    if (intervalTime > 0) {
+                        if (refresh) {
+                            frames << [index: 18, time: intervalTime]
+                        } else {
+                            frames << [index: 17, time: intervalTime]
+                        }
+                        refresh = !refresh
+                    }
+                }
+            }
+            frameSequence.each { frames << it }
+
+            // Re-select the transparent resting frame every five ticks instead
+            // of holding one long-duration frame. This preserves the total
+            // resting duration while making the intended blank frame explicit.
+            def restTime = 560 - offset * 80
+            def restIntervals = (int) Math.ceil(restTime / 5.0)
+            restIntervals.times { interval ->
+                def intervalTime = Math.min(5, restTime - (interval * 5))
+                if (intervalTime > 0) {
+                    if (refresh) {
+                        frames << [index: 18, time: intervalTime]
+                    } else {
+                        frames << [index: 17, time: intervalTime]
+                    }
+                    refresh = !refresh
+                }
+            }
+
+            def metadata = [animation: [frametime: 5, interpolate: false, frames: frames]]
+            new File(textureDir, "${textureName}.png.mcmeta").text =
+                    groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metadata)) + '\n'
+
+            def overlayModel = [
+                    parent: 'paradise:block/grass/digital_grass_overlay_parent',
+                    textures: [overlay: "paradise:block/${textureName}"]
+            ]
+            new File(modelDir, "digital_grass_overlay${offset}.json").text =
+                    groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(overlayModel)) + '\n'
+        }
+
+        // Rotate only the opaque grass cube. Multipart applies the overlay as a
+        // separate, unrotated model so its direction stays fixed in world space.
+        def baseRotations = (0..3).collect { rotation ->
+            def entry = [model: 'paradise:block/grass/digital_grass_base']
+            if (rotation != 0) entry.y = rotation * 90
+            entry
+        }
+        def multipart = [[apply: baseRotations]]
+        (0..7).each { offset ->
+            multipart << [
+                    when: [offset: "${offset}"],
+                    apply: [model: "paradise:block/grass/digital_grass_overlay${offset}"]
+            ]
+        }
+        def blockstate = [multipart: multipart]
+
+        // Layers: same overlay, cut down to each layer height.
+        def writeJson = { File file, value ->
+            file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(value)) + '\n'
+        }
+        def layerParts = []
+        (1..8).each { layers ->
+            def height = layers * 2
+            def face = { String cull, int rotation, List uv ->
+                def result = [uv: uv, texture: '#overlay', tintindex: 0]
+                if (rotation != 0) result.rotation = rotation
+                if (cull != null) result.cullface = cull
+                result
+            }
+            def element = [
+                    from : [-0.01, -0.01, -0.01],
+                    to   : [16.01, height + 0.001, 16.01],
+                    faces: [
+                            down: face('down', 180, [0, 0, 16, 16]),
+                            up  : face(height == 16 ? 'up' : null, 0, [0, 0, 16, 16]),
+                            // The line runs along the texture's u axis, so crop u to the height.
+                            west: face('west', 270, [0, 0, height, 16]),
+                            east: face('east', 90, [0, 0, height, 16])
+                    ]
+            ]
+
+            layerParts << [
+                    when : [layers: "${layers}"],
+                    apply: (0..3).collect { rotation ->
+                        def entry = [model: "paradise:block/grass/digital_grass_layer_${layers}"]
+                        if (rotation != 0) entry.y = rotation * 90
+                        entry
+                    }
+            ]
+            (0..7).each { offset ->
+                def name = "digital_grass_layer_overlay_${layers}_${offset}"
+                writeJson(new File(modelDir, "${name}.json"), [
+                        parent  : 'block/thin_block',
+                        textures: [particle: 'paradise:block/digital_grass', overlay: "paradise:block/digital_grass_overlay${offset}"],
+                        elements: [element]
+                ])
+                layerParts << [
+                        when : [layers: "${layers}", offset: "${offset}"],
+                        apply: [model: "paradise:block/grass/${name}"]
+                ]
+            }
+        }
+        writeJson(new File(blockstateDir, 'digital_grass_layer.json'), [multipart: layerParts])
+        ['digital_grass_block', 'digital_grass_barrier'].each { name ->
+            new File(blockstateDir, "${name}.json").text =
+                    groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(blockstate)) + '\n'
+        }
+    }
 }
 
+artifacts {
+    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    // Must stay above the srcDir line below, while there is still only one resource dir.
+    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+    // Export the generated files to the fabric and neoforge jars too.
+    commonResources(generatedDigitalGrassOffsets.get().asFile) {
+        builtBy tasks.named('generateDigitalGrassOffsets')
+    }
+}
+
+// Passing the task (not just its folder) makes every consumer of these resources
+// (processResources, sourcesJar, ...) depend on it.
+sourceSets.main.resources.srcDir(tasks.named('generateDigitalGrassOffsets'))

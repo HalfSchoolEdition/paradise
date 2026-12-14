@@ -237,7 +237,9 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
 
                     if (y == 0) {
                         if (dist <= 80) {
-                            chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState(), false);
+                            chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState().setValue(
+                                DigitalGrassBlock.OFFSET, DigitalGrassBlock.getOffsetForPos(pos, this.level)
+                            ), false);
                             hasGrassSurface = true;
                         } else if (dist > 80 && dist < 128) {
                             double distT = (dist - 80.0) / 48.0;
@@ -245,7 +247,9 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
                             double edgeNoiseVal = (this.noise.getValue(worldX * noiseScale, worldZ * noiseScale, false) + 1.0) / 2.0;
 
                             if (edgeNoiseVal > distT) {
-                                chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BARRIER.defaultBlockState(), false);
+                                chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BARRIER.defaultBlockState().setValue(
+                                        DigitalGrassBlock.OFFSET, DigitalGrassBlock.getOffsetForPos(pos, this.level)
+                                ), false);
                                 hasGrassSurface = true;
                             } else {
                                 chunk.setBlockState(pos, ModBlocks.DIGITAL_BARRIER.defaultBlockState(), false);
@@ -254,7 +258,9 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
                             chunk.setBlockState(pos, ModBlocks.DIGITAL_BARRIER.defaultBlockState(), false);
                         }
                     } else {
-                        chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState(), false);
+                        chunk.setBlockState(pos, ModBlocks.DIGITAL_GRASS_BLOCK.defaultBlockState().setValue(
+                                DigitalGrassBlock.OFFSET, DigitalGrassBlock.getOffsetForPos(pos, this.level)
+                        ), false);
                         hasGrassSurface = true;
                     }
                 }
@@ -264,7 +270,8 @@ public class ParadiseChunkGenerator extends ChunkGenerator {
                     BlockPos layerPos = new BlockPos(worldX, surfaceHeight + 1, worldZ);
 
                     if (layerPos.getY() < chunk.getMaxBuildHeight()) {
-                        BlockState layerState = ModBlocks.DIGITAL_GRASS_LAYER.defaultBlockState().setValue(BlockStateProperties.LAYERS, layerCount);
+                        BlockState layerState = ModBlocks.DIGITAL_GRASS_LAYER.defaultBlockState().setValue(BlockStateProperties.LAYERS, layerCount)
+                                .setValue(DigitalGrassBlock.OFFSET, DigitalGrassBlock.getOffsetForPos(layerPos, this.level));
                         chunk.setBlockState(layerPos, layerState, false);
                     }
                 }

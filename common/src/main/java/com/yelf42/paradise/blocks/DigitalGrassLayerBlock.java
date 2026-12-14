@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
@@ -29,6 +30,7 @@ public class DigitalGrassLayerBlock extends Block implements SimpleWaterloggedBl
 
     public static final IntegerProperty LAYERS = BlockStateProperties.LAYERS;
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
+    public static final IntegerProperty OFFSET = DigitalGrassBlock.OFFSET;
 
     protected static final VoxelShape[] SHAPE_BY_LAYER = new VoxelShape[]{
             Shapes.empty(),
@@ -50,7 +52,8 @@ public class DigitalGrassLayerBlock extends Block implements SimpleWaterloggedBl
 
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(LAYERS, 1)
-                .setValue(WATERLOGGED, false));
+                .setValue(WATERLOGGED, false)
+                .setValue(OFFSET, 0));
     }
 
     @Override
@@ -111,6 +114,18 @@ public class DigitalGrassLayerBlock extends Block implements SimpleWaterloggedBl
     }
 
     @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+
+        if (!oldState.is(this)) {
+            int offset = DigitalGrassBlock.getOffsetForPos(pos, level.dimension().location().getPath());
+            if (state.getValue(OFFSET) != offset) {
+                level.setBlockAndUpdate(pos, state.setValue(OFFSET, offset));
+            }
+        }
+    }
+
+    @Override
     protected boolean canBeReplaced(BlockState state, BlockPlaceContext useContext) {
         int layers = state.getValue(LAYERS);
 
@@ -163,6 +178,6 @@ public class DigitalGrassLayerBlock extends Block implements SimpleWaterloggedBl
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(LAYERS, WATERLOGGED);
+        builder.add(LAYERS, WATERLOGGED, OFFSET);
     }
 }

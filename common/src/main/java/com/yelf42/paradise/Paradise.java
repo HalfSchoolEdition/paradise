@@ -16,27 +16,9 @@ import net.minecraft.world.level.levelgen.synth.PerlinSimplexNoise;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-///  Content
 // TODO digital ambient noise maker
-// TODO option to disable NULLSPACE bunkers? maybe replace them with normal ones, add another way to get sent there
-// TODO make reversible rain, gravity?
-// TODO inter dim item transfer
-// TODO simple Digital teleporter
-// TODO HD grass variant?
-// TODO digital invisible block
-// TODO make DigitalVolume easier to get
-// TODO light/med/heavy options for rain textures
-// TODO data driven sky/rain textures?
+// TODO option to disable NULLSPACE bunkers?
 
-///  Bugs
-// TODO DataServer Sable compat
-// TODO wandering trader
-// TODO digital sky incorrect sounds
-// TODO rain fall speed slider bug
-// TODO bug with ParadiseChunkGenerator putting grass in the floor?
-// TODO Create redstone links don't work?
-
-///  Stretch
 // TODO raid dimension, where players are always intruders
 //   Menu/Teleporter lets players vote on the type of raid
 //   Opens for a set duration, get in, loot, get out
