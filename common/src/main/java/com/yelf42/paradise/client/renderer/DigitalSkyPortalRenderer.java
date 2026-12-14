@@ -162,7 +162,7 @@ public final class DigitalSkyPortalRenderer {
                                       int width, int height) {
         weatherTarget.bindWrite(true);
         RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
-        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
         try {
             var weatherSettings = settings.weatherSettings();
