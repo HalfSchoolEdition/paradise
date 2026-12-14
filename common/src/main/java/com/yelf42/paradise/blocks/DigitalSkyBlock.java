@@ -9,6 +9,7 @@ import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -17,7 +18,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -138,11 +138,12 @@ public class DigitalSkyBlock extends BaseEntityBlock {
 
         Vec3 position = entity.getPosition(0);
         level.addParticle(
-                ModParticles.RIPPLE,
+                ColorParticleOption.create(ModParticles.RIPPLE,
+                        rippleColor.r(), rippleColor.g(), rippleColor.b()),
                 position.x + (level.random.nextDouble() - 0.5) * 0.5,
                 pos.getY() + 1.01,
                 position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                rippleColor.r(), rippleColor.g(), rippleColor.b()
+                0.0, 0.0, 0.0
         );
     }
 }
