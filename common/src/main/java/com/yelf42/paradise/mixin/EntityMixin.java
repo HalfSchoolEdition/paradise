@@ -38,7 +38,7 @@ public abstract class EntityMixin {
     public void walkOnDigitalBarrier(CallbackInfo ci) {
         // Walk ripples are purely visual and must be created on the client,
         // where each Digital Sky block's synchronized block entity is available.
-        if (level.isClientSide || !ParadiseDimensionUtil.isParadiseDimension(level)) return;
+        if (!level.isClientSide || !ParadiseDimensionUtil.isParadiseDimension(level)) return;
 
         long i = level.getGameTime() % 2;
         if (i == 0) return;
