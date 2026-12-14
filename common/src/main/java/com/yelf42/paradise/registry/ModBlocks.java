@@ -109,7 +109,7 @@ public class ModBlocks {
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_LIGHT_BLUE)
                     .strength(0.1F)
-                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
                     .noTerrainParticles()
                     .lightLevel(state -> state.getValue(DigitalSkyBlock.LIGHT_LEVEL))
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
