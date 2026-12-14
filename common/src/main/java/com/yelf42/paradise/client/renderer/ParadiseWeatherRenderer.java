@@ -433,7 +433,7 @@ public final class ParadiseWeatherRenderer {
     private static boolean isOutsideFrustum(double cameraX, double cameraY, double cameraZ,
                                             double topX, double topZ, double topY,
                                             double verticalSpan, double driftX, double driftZ,
-                                            double widthX, double widthZ,
+                                            double widthX, double widthY, double widthZ,
                                             double clipLeft, double clipRight,
                                             org.joml.Quaternionf viewRotation,
                                             org.joml.Matrix4f projectionMatrix) {
