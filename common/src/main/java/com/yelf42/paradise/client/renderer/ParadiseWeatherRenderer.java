@@ -222,39 +222,67 @@ public final class ParadiseWeatherRenderer {
 
 
     /**
-     * Renders precipitation physically spilling from the underside of one Digital Sky block.
-     * Unlike captured-sky weather, these columns begin at the block's lower face and are
-     * clipped against the real world's terrain.
+     * Renders the continuation of the ordinary world-grid rain column below an
+     * exposed Digital Sky underside. The column uses the exact same world-space
+     * trajectory, per-cell seed, UV phase, width, and vertex generator as render().
+     * The underside only clips the visible start of that existing rain column.
      */
-    public static void renderLeak(LightTexture lightTexture, ClientLevel level, float partialTick,
-                                  double cameraX, double cameraY, double cameraZ,
-                                  BlockPos source, WeatherSettings settings) {
+    public static void renderSkyBlockContinuation(LightTexture lightTexture, ClientLevel level, float partialTick,
+                                                   double cameraX, double cameraY, double cameraZ,
+                                                   BlockPos source, WeatherSettings settings) {
         if (settings.type().getTexture() == null || cameraY >= source.getY()) return;
 
-        double sourceX = source.getX() + 0.5D;
-        double sourceZ = source.getZ() + 0.5D;
-        double cameraDx = cameraX - sourceX;
-        double cameraDz = cameraZ - sourceZ;
+        double columnX = source.getX() + 0.5D;
+        double columnZ = source.getZ() + 0.5D;
+        double cameraDx = columnX - settings.fallDirection().x() * cameraY - cameraX;
+        double cameraDz = columnZ - settings.fallDirection().y() * cameraY - cameraZ;
         if (cameraDx * cameraDx + cameraDz * cameraDz > 32.0D * 32.0D) return;
 
         double fallX = settings.fallDirection().x();
         double fallZ = settings.fallDirection().y();
-        double uvDriftX = settings.uvDrift().x();
-        double uvDriftY = settings.uvDrift().y();
         double topY = source.getY() - 0.01D;
-        double time = (double) level.getGameTime() + partialTick;
-
-        // Trace all the way to the bottom of the dimension. The first real
-        // MOTION_BLOCKING surface encountered along the wind-drifted path
-        // determines where this leak ends. In particular, do not use the
-        // heightmap value at the source column: it includes the Digital Sky
-        // block from which this precipitation is supposed to emerge.
         double verticalSpan = topY - level.getMinBuildHeight();
         if (verticalSpan <= 0.05D) return;
-        int sourceColumnSurfaceY = getSurfaceHeightBelowSource(level, source);
 
+        // The regular rain column is anchored at (columnX, columnZ) in its
+        // horizontal grid. Its position at this block's underside is therefore
+        // shifted by the same wind trajectory as the rest of that column.
+        double topX = columnX - fallX * topY;
+        double topZ = columnZ - fallZ * topY;
         double driftX = fallX * verticalSpan;
         double driftZ = fallZ * verticalSpan;
+        int sourceColumnSurfaceY = getSurfaceHeightBelowSource(level, source);
+        double clip = getLeakEdgeClipFraction(level, topX, topZ, topY,
+                verticalSpan, driftX, driftZ, source, sourceColumnSurfaceY);
+        if (clip <= 0.001D) return;
+
+        double relativeX = columnX - fallX * cameraY - cameraX;
+        double relativeZ = columnZ - fallZ * cameraY - cameraZ;
+        double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
+        double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
+        double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
+
+        double time = (double) level.getGameTime() + partialTick;
+        int seedX = source.getX();
+        int seedZ = source.getZ();
+        double uInitial = hash01(seedX, seedZ, 0);
+        double uVelocity = signedHash(seedX, seedZ, 1) * settings.uvDrift().x();
+        double vInitial = hash01(seedX, seedZ, 2);
+        double vVelocity = signedHash(seedX, seedZ, 3) * settings.uvDrift().y();
+        double scroll = fract(time * settings.fallSpeed());
+        double uOffset = fract(uInitial + time * uVelocity);
+        double vOffset = fract(vInitial + scroll + time * vVelocity);
+
+        double distanceRatio = distance / RENDER_RADIUS;
+        int alpha = (int) Math.floor(clamp(
+                (1.0D - distanceRatio * distanceRatio) * 0.5D + 0.5D) * 255.0D);
+        if (alpha <= 0) return;
+
+        int lightX = Mth.floor(columnX - fallX * cameraY);
+        int lightZ = Mth.floor(columnZ - fallZ * cameraY);
+        LIGHT_POS.set(lightX, Math.max(getSurfaceHeight(level, lightX, lightZ),
+                Mth.floor(cameraY)), lightZ);
+        int packedLight = LevelRenderer.getLightColor(level, LIGHT_POS);
 
         lightTexture.turnOnLightLayer();
         try {
@@ -267,48 +295,13 @@ public final class ParadiseWeatherRenderer {
             RenderSystem.setShaderTexture(0, settings.type().getTexture());
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-            // Paradise's regular renderer emits one rain column per world
-            // grid cell. Keep the leak at the same density instead of creating
-            // a 3x3 bundle of overlapping strips beneath every sky block.
-            double startX = source.getX() + 0.5D;
-            double startZ = source.getZ() + 0.5D;
-            double clip = getLeakEdgeClipFraction(level, startX, startZ,
-                    topY, verticalSpan, driftX, driftZ, source, sourceColumnSurfaceY);
-
-            BufferBuilder builder = null;
-            if (clip > 0.001D) {
-                // Use the same per-column seed salts as normal Paradise rain.
-                // This keeps the texture phase continuous with the weather
-                // renderer instead of visibly restarting at the block edge.
-                int seedX = source.getX();
-                int seedZ = source.getZ();
-                double uInitial = hash01(seedX, seedZ, 0);
-                double uVelocity = signedHash(seedX, seedZ, 1) * uvDriftX;
-                double vInitial = hash01(seedX, seedZ, 2);
-                double vVelocity = signedHash(seedX, seedZ, 3) * uvDriftY;
-                double scroll = fract(time * settings.fallSpeed());
-                double uOffset = fract(uInitial + time * uVelocity);
-                double vOffset = fract(vInitial + scroll + time * vVelocity);
-
-                double relativeX = startX - fallX * cameraY - cameraX;
-                double relativeZ = startZ - fallZ * cameraY - cameraZ;
-                double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
-                double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
-                double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
-
-                LIGHT_POS.set(Mth.floor(startX), Mth.floor(topY), Mth.floor(startZ));
-                int packedLight = LevelRenderer.getLightColor(level, LIGHT_POS);
-
-                builder = Tesselator.getInstance().begin(
-                        VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-                renderLeakColumn(builder, cameraX, cameraY, cameraZ,
-                        startX, startZ, topY, verticalSpan, driftX, driftZ,
-                        widthX, widthZ, COLUMN_WIDTH, clip, uOffset, vOffset,
-                        220, packedLight);
-            }
-            if (builder != null) {
-                BufferUploader.drawWithShader(builder.buildOrThrow());
-            }
+            BufferBuilder builder = Tesselator.getInstance().begin(
+                    VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+            renderColumn(builder, cameraX, cameraY, cameraZ,
+                    topX, topZ, topY, verticalSpan, driftX, driftZ,
+                    widthX, widthZ, clip, clip, uOffset, vOffset,
+                    alpha, packedLight, null);
+            BufferUploader.drawWithShader(builder.buildOrThrow());
         } finally {
             RenderSystem.depthMask(true);
             RenderSystem.enableDepthTest();
@@ -396,39 +389,6 @@ public final class ParadiseWeatherRenderer {
         }
         return level.getMinBuildHeight();
     }
-
-    private static void renderLeakColumn(BufferBuilder builder,
-                                         double cameraX, double cameraY, double cameraZ,
-                                         double topX, double topZ, double topY,
-                                         double verticalSpan, double driftX, double driftZ,
-                                         double widthX, double widthZ, double width,
-                                         double clip, double uOffset, double vOffset,
-                                         int alpha, int packedLight) {
-        double halfWidth = width * 0.5D;
-        double leftX = topX - widthX * halfWidth;
-        double leftZ = topZ - widthZ * halfWidth;
-        double rightX = topX + widthX * halfWidth;
-        double rightZ = topZ + widthZ * halfWidth;
-
-        double bottomY = topY - verticalSpan * clip;
-        double bottomLeftX = leftX + driftX * clip;
-        double bottomLeftZ = leftZ + driftZ * clip;
-        double bottomRightX = rightX + driftX * clip;
-        double bottomRightZ = rightZ + driftZ * clip;
-
-        double vTop = topY * UV_SCALE + vOffset;
-        double vBottom = bottomY * UV_SCALE + vOffset;
-
-        addVertex(builder, leftX - cameraX, topY - cameraY, leftZ - cameraZ,
-                uOffset, vTop, alpha, packedLight, null);
-        addVertex(builder, rightX - cameraX, topY - cameraY, rightZ - cameraZ,
-                1.0D + uOffset, vTop, alpha, packedLight, null);
-        addVertex(builder, bottomRightX - cameraX, bottomY - cameraY, bottomRightZ - cameraZ,
-                1.0D + uOffset, vBottom, alpha, packedLight, null);
-        addVertex(builder, bottomLeftX - cameraX, bottomY - cameraY, bottomLeftZ - cameraZ,
-                uOffset, vBottom, alpha, packedLight, null);
-    }
-
 
     private static boolean isOutsideFrustum(double cameraX, double cameraY, double cameraZ,
                                             double topX, double topZ, double topY,
