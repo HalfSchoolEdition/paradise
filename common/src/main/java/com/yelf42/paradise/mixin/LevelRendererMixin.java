@@ -49,6 +49,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.lang.Math;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
@@ -290,6 +292,7 @@ public class LevelRendererMixin {
     private void paradise$renderSkyBlockRainContinuations(LightTexture lightTexture, float partialTick,
                                                  double cameraX, double cameraY, double cameraZ,
                                                  ParadiseDimensionSettings dimensionSettings) {
+        Set<Long> emittedColumns = new HashSet<>();
         int minChunkX = Mth.floor((cameraX - 32.0D) / 16.0D);
         int maxChunkX = Mth.floor((cameraX + 32.0D) / 16.0D);
         int minChunkZ = Mth.floor((cameraZ - 32.0D) / 16.0D);
@@ -314,10 +317,13 @@ public class LevelRendererMixin {
                     }
                     if (settings == null) continue;
 
-                    settings.weatherSettings().ifPresent(weather ->
+                    settings.weatherSettings().ifPresent(weather -> {
+                        long columnKey = ParadiseWeatherRenderer.getSkyBlockColumnKey(pos, weather);
+                        if (emittedColumns.add(columnKey)) {
                             ParadiseWeatherRenderer.renderSkyBlockContinuation(lightTexture, level, partialTick,
-                                    cameraX, cameraY, cameraZ, pos, weather)
-                    );
+                                    cameraX, cameraY, cameraZ, pos, weather);
+                        }
+                    });
                 }
             }
         }
