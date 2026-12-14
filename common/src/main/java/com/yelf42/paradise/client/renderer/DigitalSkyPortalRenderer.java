@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.RenderBuffers;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL30;
 
 import java.util.List;
 
@@ -28,7 +27,6 @@ public final class DigitalSkyPortalRenderer {
     private static VisualSettings activeSettings;
     private static TextureTarget skyTarget;
     private static TextureTarget weatherTarget;
-    private static TextureTarget worldDepthSnapshot;
     private static int targetWidth = -1;
     private static int targetHeight = -1;
     private static int activeWeatherTexture;
@@ -55,7 +53,6 @@ public final class DigitalSkyPortalRenderer {
         destroyTargets();
         skyTarget = new TextureTarget(width, height, true, Minecraft.ON_OSX);
         weatherTarget = new TextureTarget(width, height, true, Minecraft.ON_OSX);
-        worldDepthSnapshot = new TextureTarget(width, height, true, Minecraft.ON_OSX);
         targetWidth = width;
         targetHeight = height;
     }
@@ -63,22 +60,10 @@ public final class DigitalSkyPortalRenderer {
     private static void destroyTargets() {
         if (skyTarget != null) skyTarget.destroyBuffers();
         if (weatherTarget != null) weatherTarget.destroyBuffers();
-        if (worldDepthSnapshot != null) worldDepthSnapshot.destroyBuffers();
         skyTarget = null;
         weatherTarget = null;
-        worldDepthSnapshot = null;
         targetWidth = -1;
         targetHeight = -1;
-    }
-
-    /** Called once before the queued portal RenderTypes are flushed. */
-    private static void snapshotWorldDepth(RenderTarget mainTarget, int width, int height) {
-        ensureTargets(width, height);
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, mainTarget.frameBufferId);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, worldDepthSnapshot.frameBufferId);
-        GL30.glBlitFramebuffer(0, 0, width, height,
-                0, 0, width, height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-        mainTarget.bindWrite(true);
     }
 
     public static int capture(VisualSettings settings) {
@@ -158,7 +143,9 @@ public final class DigitalSkyPortalRenderer {
 
     /**
      * Clears every preset's target to prevent stale precipitation, then renders
-     * rain against the immutable pre-portal depth snapshot when weather exists.
+     * rain into an isolated texture. The portal face provides the world-depth
+     * test when that texture is composited, so geometry behind the aperture
+     * cannot incorrectly occlude its sky contents.
      */
     private static int captureWeather(VisualSettings settings, FrameContext context,
                                       int width, int height) {
@@ -171,12 +158,6 @@ public final class DigitalSkyPortalRenderer {
             if (weatherSettings.isEmpty()) {
                 return weatherTarget.getColorTextureId();
             }
-
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, worldDepthSnapshot.frameBufferId);
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, weatherTarget.frameBufferId);
-            GL30.glBlitFramebuffer(0, 0, width, height,
-                    0, 0, width, height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-            weatherTarget.bindWrite(true);
 
             Minecraft minecraft = Minecraft.getInstance();
             Vec3 cameraPosition = context.camera.getPosition();
@@ -231,8 +212,6 @@ public final class DigitalSkyPortalRenderer {
                 int height = minecraft.getWindow().getHeight();
                 if (width > 0 && height > 0 && minecraft.level != null) {
                     ensureTargets(width, height);
-                    // Snapshot once before any portal batch writes to main depth.
-                    snapshotWorldDepth(minecraft.getMainRenderTarget(), width, height);
                     for (var renderType : portalTypes) {
                         renderBuffers.bufferSource().endBatch(renderType);
                     }
