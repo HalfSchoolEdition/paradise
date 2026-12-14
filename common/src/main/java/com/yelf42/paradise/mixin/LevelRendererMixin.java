@@ -325,22 +325,6 @@ public class LevelRendererMixin {
 
         ParadiseSkyRenderer.renderCelestialBodies(poseStack, settings);
 
-        // renderSky is also used for Digital Sky portal captures. Render that
-        // block's precipitation here while its settings are scoped as active.
-        if (DigitalSkyPortalRenderer.activeSettings() != null) {
-            Vec3 cameraPosition = camera.getPosition();
-            settings.weatherSettings().ifPresent(weather ->
-                    ParadiseWeatherRenderer.render(
-                            this.minecraft.gameRenderer.lightTexture(),
-                            this.level,
-                            partialTick,
-                            cameraPosition.x, cameraPosition.y, cameraPosition.z,
-                            weather,
-                            camera.rotation().conjugate(new Quaternionf())
-                    )
-            );
-        }
-
         if (settings.skySettings().skyType() == SkyType.STARRY) {
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
             this.starBuffer.bind();
