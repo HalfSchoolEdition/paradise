@@ -161,6 +161,9 @@ public final class DigitalSkyPortalRenderer {
     private static int captureWeather(VisualSettings settings, FrameContext context,
                                       int width, int height) {
         weatherTarget.bindWrite(true);
+        RenderSystem.depthMask(true);
+        GL11.glColorMask(true, true, true, true);
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
         RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
 
