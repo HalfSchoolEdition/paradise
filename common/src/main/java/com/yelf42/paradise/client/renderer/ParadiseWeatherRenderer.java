@@ -93,7 +93,20 @@ public final class ParadiseWeatherRenderer {
                 RenderSystem.disableDepthTest();
             }
             RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
+            if (viewRotation != null) {
+                // The captured target is later composited as premultiplied
+                // weather over the sky. Accumulate alpha with the same
+                // over-operator as RGB; Minecraft's default blend function
+                // does not preserve accumulated destination alpha here.
+                RenderSystem.blendFuncSeparate(
+                        org.lwjgl.opengl.GL11.GL_SRC_ALPHA,
+                        org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA,
+                        org.lwjgl.opengl.GL11.GL_ONE,
+                        org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_ALPHA
+                );
+            } else {
+                RenderSystem.defaultBlendFunc();
+            }
             RenderSystem.depthMask(false);
             RenderSystem.disableCull();
 
