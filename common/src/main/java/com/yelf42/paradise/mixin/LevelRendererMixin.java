@@ -267,8 +267,8 @@ public class LevelRendererMixin {
         }
 
         ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
-        // Physical underside leakage is independent of the captured portal weather.
-        paradise$renderDigitalSkyLeaks(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
+        // Continue the same world-grid rain columns below exposed Digital Sky blocks.
+        paradise$renderSkyBlockRainContinuations(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
 
         VisualSettings blockSettings = DigitalSkyPortalRenderer.activeSettings();
         if (dimensionSettings == null && blockSettings == null) {
@@ -315,7 +315,7 @@ public class LevelRendererMixin {
                     if (settings == null) continue;
 
                     settings.weatherSettings().ifPresent(weather ->
-                            ParadiseWeatherRenderer.renderLeak(lightTexture, level, partialTick,
+                            ParadiseWeatherRenderer.renderSkyBlockContinuation(lightTexture, level, partialTick,
                                     cameraX, cameraY, cameraZ, pos, weather)
                     );
                 }
