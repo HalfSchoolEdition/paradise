@@ -82,7 +82,7 @@ public final class RippleParticle extends TextureSheetParticle {
                     options.getRed(),
                     options.getGreen(),
                     options.getBlue(),
-                    options.getAlpha()
+                    1.0F
             );
             return new RippleParticle(level, x, y, z, color, sprites);
         }
