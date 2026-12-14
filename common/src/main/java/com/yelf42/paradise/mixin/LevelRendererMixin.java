@@ -47,7 +47,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(LevelRenderer.class)
-public class LevelRendererMixin {
+public class LevelRendererMixin implements LevelRendererWeatherAccessor {
 
     @Shadow
     private ClientLevel level;
@@ -65,6 +65,17 @@ public class LevelRendererMixin {
     private RenderBuffers renderBuffers;
     @Shadow
     private Frustum cullingFrustum;
+
+    @Shadow
+    private void renderSnowAndRain(LightTexture lightTexture, float partialTick,
+                                   double cameraX, double cameraY, double cameraZ) {
+    }
+
+    @Override
+    public void paradise$renderSnowAndRain(LightTexture lightTexture, float partialTick,
+                                           double cameraX, double cameraY, double cameraZ) {
+        renderSnowAndRain(lightTexture, partialTick, cameraX, cameraY, cameraZ);
+    }
 
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void shaderUniforms(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
@@ -263,14 +274,19 @@ public class LevelRendererMixin {
         }
 
         ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
+        VisualSettings blockSettings = DigitalSkyPortalRenderer.activeSettings();
 
-        if (dimensionSettings == null) {
+        if (dimensionSettings == null && blockSettings == null) {
             return;
         }
 
         ci.cancel();
 
-        dimensionSettings.visualSettings().weatherSettings().ifPresent(weather ->
+        var weatherSettings = blockSettings != null
+                ? blockSettings.weatherSettings()
+                : dimensionSettings.visualSettings().weatherSettings();
+
+        weatherSettings.ifPresent(weather ->
                 ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
         );
     }
