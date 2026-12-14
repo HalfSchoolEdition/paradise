@@ -254,48 +254,45 @@ public final class ParadiseWeatherRenderer {
             RenderSystem.setShaderTexture(0, settings.type().getTexture());
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
+            // Paradise's regular renderer emits one rain column per world
+            // grid cell. Keep the leak at the same density instead of creating
+            // a 3x3 bundle of overlapping strips beneath every sky block.
+            double startX = source.getX() + 0.5D;
+            double startZ = source.getZ() + 0.5D;
+            double clip = getLeakEdgeClipFraction(level, startX, startZ,
+                    topY, verticalSpan, driftX, driftZ, source, sourceColumnSurfaceY);
+
             BufferBuilder builder = null;
-            for (int ix = 0; ix < 3; ix++) {
-                for (int iz = 0; iz < 3; iz++) {
-                    double startX = source.getX() + (ix + 0.5D) / 3.0D;
-                    double startZ = source.getZ() + (iz + 0.5D) / 3.0D;
+            if (clip > 0.001D) {
+                // Use the same per-column seed salts as normal Paradise rain.
+                // This keeps the texture phase continuous with the weather
+                // renderer instead of visibly restarting at the block edge.
+                int seedX = source.getX();
+                int seedZ = source.getZ();
+                double uInitial = hash01(seedX, seedZ, 0);
+                double uVelocity = signedHash(seedX, seedZ, 1) * uvDriftX;
+                double vInitial = hash01(seedX, seedZ, 2);
+                double vVelocity = signedHash(seedX, seedZ, 3) * uvDriftY;
+                double scroll = fract(time * settings.fallSpeed());
+                double uOffset = fract(uInitial + time * uVelocity);
+                double vOffset = fract(vInitial + scroll + time * vVelocity);
 
-                    double clip = getLeakEdgeClipFraction(level, startX, startZ,
-                            topY, verticalSpan, driftX, driftZ, source, sourceColumnSurfaceY);
-                    if (clip <= 0.001D) continue;
+                double relativeX = startX - fallX * cameraY - cameraX;
+                double relativeZ = startZ - fallZ * cameraY - cameraZ;
+                double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
+                double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
+                double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
 
-                    double relativeX = startX - cameraX;
-                    double relativeZ = startZ - cameraZ;
-                    double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
-                    double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
-                    double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
+                LIGHT_POS.set(Mth.floor(startX), Mth.floor(topY), Mth.floor(startZ));
+                int packedLight = LevelRenderer.getLightColor(level, LIGHT_POS);
 
-                    int lightY = Mth.floor(topY);
-                    LIGHT_POS.set(Mth.floor(startX), lightY, Mth.floor(startZ));
-                    int packedLight = LevelRenderer.getLightColor(level, LIGHT_POS);
-
-                    int seedX = source.getX() * 3 + ix;
-                    int seedZ = source.getZ() * 3 + iz;
-                    double uInitial = hash01(seedX, seedZ, 11);
-                    double uVelocity = signedHash(seedX, seedZ, 12) * uvDriftX;
-                    double vInitial = hash01(seedX, seedZ, 13);
-                    double vVelocity = signedHash(seedX, seedZ, 14) * uvDriftY;
-                    double scroll = fract(time * settings.fallSpeed());
-                    double uOffset = fract(uInitial + time * uVelocity);
-                    double vOffset = fract(vInitial + scroll + time * vVelocity);
-
-                    if (builder == null) {
-                        builder = Tesselator.getInstance().begin(
-                                VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-                    }
-
-                    renderLeakColumn(builder, cameraX, cameraY, cameraZ,
-                            startX, startZ, topY, verticalSpan, driftX, driftZ,
-                            widthX, widthZ, 0.20D, clip, uOffset, vOffset,
-                            220, packedLight);
-                }
+                builder = Tesselator.getInstance().begin(
+                        VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+                renderLeakColumn(builder, cameraX, cameraY, cameraZ,
+                        startX, startZ, topY, verticalSpan, driftX, driftZ,
+                        widthX, widthZ, 0.20D, clip, uOffset, vOffset,
+                        220, packedLight);
             }
-
             if (builder != null) {
                 BufferUploader.drawWithShader(builder.buildOrThrow());
             }
