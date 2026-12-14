@@ -99,11 +99,29 @@ public final class DigitalSkyPortalRenderer {
             }
         } finally {
             activeSettings = null;
+            restoreWorldFog(minecraft, context);
             target.unbindWrite();
             mainTarget.bindWrite(true);
         }
 
         return target.getColorTextureId();
+    }
+
+    private static void restoreWorldFog(Minecraft minecraft, FrameContext context) {
+        if (minecraft.level == null) return;
+
+        float renderDistance = minecraft.gameRenderer.getRenderDistance();
+        Vec3 cameraPosition = context.camera.getPosition();
+        boolean hasSpecialFog = minecraft.level.effects().isFoggyAt(
+                Mth.floor(cameraPosition.x), Mth.floor(cameraPosition.z))
+                || minecraft.gui.getBossOverlay().shouldCreateWorldFog();
+
+        FogRenderer.setupColor(context.camera, context.partialTick, minecraft.level,
+                minecraft.options.getEffectiveRenderDistance(),
+                minecraft.gameRenderer.getDarkenWorldAmount(context.partialTick));
+        FogRenderer.levelFogColor();
+        FogRenderer.setupFog(context.camera, FogRenderer.FogMode.FOG_SKY,
+                renderDistance, hasSpecialFog, context.partialTick);
     }
 
     public static void endFrame(RenderBuffers renderBuffers) {
