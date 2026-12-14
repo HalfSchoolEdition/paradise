@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.*;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
+import com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
 import com.yelf42.paradise.dimensions.settings.*;
 import com.yelf42.paradise.registry.ModItems;
@@ -84,6 +85,8 @@ public class LevelRendererMixin {
             if (gameTime3 != null) gameTime3.set(time);
         }
 
+        DigitalSkyPortalRenderer.beginFrame((LevelRenderer)(Object)this, camera,
+                deltaTracker.getGameTimeDeltaPartialTick(false), projectionMatrix);
     }
 
     @Unique
@@ -209,6 +212,13 @@ public class LevelRendererMixin {
         }
     }
 
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void paradise$flushDigitalSkyPortals(DeltaTracker deltaTracker, boolean renderBlockOutline,
+                                                 Camera camera, GameRenderer gameRenderer, LightTexture lightTexture,
+                                                 Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+        DigitalSkyPortalRenderer.endFrame(this.renderBuffers);
+    }
+
     @Unique
     private static List<Vector4f> paradise$clipPolygon(List<Vector4f> verts) {
         List<Vector4f> current = verts;
@@ -277,7 +287,10 @@ public class LevelRendererMixin {
         PoseStack poseStack = new PoseStack();
         poseStack.mulPose(camera.rotation().conjugate(new Quaternionf()));
 
-        VisualSettings settings = ParadiseDimensionUtil.getSettings(level).visualSettings();
+        VisualSettings settings = DigitalSkyPortalRenderer.activeSettings();
+        if (settings == null) {
+            settings = ParadiseDimensionUtil.getSettings(level).visualSettings();
+        }
 
         var backgroundColor = settings.fogSettings()
                 .map(FogSettings::color)
