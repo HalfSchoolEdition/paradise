@@ -109,7 +109,16 @@ public class ParadiseFabric implements ModInitializer {
         FabricDefaultAttributeRegistry.register(ModEntities.DIGITAL_FISH, DigitalFish.createAttributes());
     }
 
-    private void registerC2SPackets() {\n        ServerPlayNetworking.registerGlobalReceiver(ModPackets.SetDigitalSkyBlockSettingsPayload.ID, (payload, context) -> context.server().execute(() -> {\n            ServerPlayer player = context.player();\n            BlockPos pos = payload.pos();\n            if (player.serverLevel().isOutsideBuildHeight(pos) || player.distanceToSqr(pos.getCenter()) > 64.0) return;\n            if (!player.isCreative() && !player.mayBuild()) return;\n            if (!com.yelf42.paradise.dimensions.settings.VisualSettings.CODEC.encodeStart(NbtOps.INSTANCE, payload.settings()).result().isPresent()) return;\n            if (player.serverLevel().getBlockEntity(pos) instanceof DigitalSkyBlockEntity sky) sky.setVisualSettings(payload.settings());\n        }));\n
+    private void registerC2SPackets() {
+        ServerPlayNetworking.registerGlobalReceiver(ModPackets.SetDigitalSkyBlockSettingsPayload.ID, (payload, context) -> context.server().execute(() -> {
+            ServerPlayer player = context.player();
+            BlockPos pos = payload.pos();
+            if (player.serverLevel().isOutsideBuildHeight(pos) || player.distanceToSqr(pos.getCenter()) > 64.0) return;
+            if (!player.isCreative() && !player.mayBuild()) return;
+            if (!com.yelf42.paradise.dimensions.settings.VisualSettings.CODEC.encodeStart(NbtOps.INSTANCE, payload.settings()).result().isPresent()) return;
+            if (player.serverLevel().getBlockEntity(pos) instanceof DigitalSkyBlockEntity sky) sky.setVisualSettings(payload.settings());
+        }));
+
         ServerPlayNetworking.registerGlobalReceiver(ModPackets.MutateWhitelistPayload.ID, (payload, context) -> {
             ResourceLocation dimId = payload.dimensionId();
             ModPackets.MutateWhitelistPayload.Action mutation = payload.action();
