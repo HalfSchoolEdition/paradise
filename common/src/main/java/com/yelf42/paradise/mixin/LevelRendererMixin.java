@@ -6,6 +6,7 @@ import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
 import com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -263,8 +265,9 @@ public class LevelRendererMixin {
         }
 
         ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
-        VisualSettings blockSettings = DigitalSkyPortalRenderer.activeSettings();
+        paradise$renderDigitalSkyLeaks(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
 
+        VisualSettings blockSettings = DigitalSkyPortalRenderer.activeSettings();
         if (dimensionSettings == null && blockSettings == null) {
             return;
         }
@@ -278,6 +281,39 @@ public class LevelRendererMixin {
         weatherSettings.ifPresent(weather ->
                 ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
         );
+    }
+
+    @Unique
+    private void paradise$renderDigitalSkyLeaks(LightTexture lightTexture, float partialTick,
+                                                 double cameraX, double cameraY, double cameraZ,
+                                                 @Nullable ParadiseDimensionSettings dimensionSettings) {
+        int minChunkX = Mth.floor((cameraX - 32.0D) / 16.0D);
+        int maxChunkX = Mth.floor((cameraX + 32.0D) / 16.0D);
+        int minChunkZ = Mth.floor((cameraZ - 32.0D) / 16.0D);
+        int maxChunkZ = Mth.floor((cameraZ + 32.0D) / 16.0D);
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
+                if (chunk == null) continue;
+
+                for (var blockEntity : chunk.getBlockEntities().values()) {
+                    if (!(blockEntity instanceof DigitalSkyBlockEntity skyBlock)) continue;
+                    if (skyBlock.isRemoved()) continue;
+
+                    VisualSettings settings = skyBlock.getVisualSettings();
+                    if (settings == null && dimensionSettings != null) {
+                        settings = dimensionSettings.visualSettings();
+                    }
+                    if (settings == null) continue;
+
+                    settings.weatherSettings().ifPresent(weather ->
+                            ParadiseWeatherRenderer.renderLeak(lightTexture, level, partialTick,
+                                    cameraX, cameraY, cameraZ, skyBlock.getBlockPos(), weather)
+                    );
+                }
+            }
+        }
     }
 
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
