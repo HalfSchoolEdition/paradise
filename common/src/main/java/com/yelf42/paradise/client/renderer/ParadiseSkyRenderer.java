@@ -196,6 +196,38 @@ public class ParadiseSkyRenderer {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
+    /**
+     * Renders the lower horizon geometry normally drawn after solid chunks.
+     * Portal captures need this explicitly because they only invoke renderSky().
+     */
+    public static void renderLowerSky(PoseStack poseStack, float partialTick, ClientLevel level,
+                                     float cameraY, VisualSettings settings) {
+        float groundY = -cameraY;
+        Color4f skyColor = settings.fogSettings()
+                .map(FogSettings::color)
+                .orElse(settings.skySettings().skyColor());
+        renderSolidQuad(poseStack, groundY + 0.98F, skyColor, skyColor.darken(), settings.fogSettings());
+
+        Vec2f scrollDirection = settings.skySettings().scrollDirection();
+        if (settings.skySettings().skyType() == SkyType.FISH) {
+            float rotation = Vec2f.getYRotation(scrollDirection);
+            poseStack.mulPose(new Quaternionf().rotateY(rotation));
+            float cos = Mth.cos(rotation);
+            float sin = Mth.sin(rotation);
+            scrollDirection = new Vec2f(
+                    scrollDirection.x() * cos - scrollDirection.y() * sin,
+                    scrollDirection.x() * sin + scrollDirection.y() * cos
+            );
+        }
+        if (settings.skySettings().skyType().getTexture() != null) {
+            RenderSystem.disableDepthTest();
+            renderFadingTexture(poseStack, partialTick, level, groundY, true, 0.7F,
+                    settings.skySettings().skyType().getTexture(), scrollDirection,
+                    settings.fogSettings().isPresent());
+            RenderSystem.enableDepthTest();
+        }
+    }
+
     public static void renderSolidQuad(PoseStack poseStack, float y, Color4f skyColor, Color4f groundColor, Optional<FogSettings> fogSettings) {
         float s = 480.0F;
         int subdivisions = 16;
