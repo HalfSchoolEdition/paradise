@@ -196,6 +196,134 @@ public final class ParadiseWeatherRenderer {
         }
     }
 
+
+    /**
+     * Renders precipitation physically spilling from the underside of one Digital Sky block.
+     * Unlike captured-sky weather, these columns begin at the block's lower face and are
+     * clipped against the real world's terrain.
+     */
+    public static void renderLeak(LightTexture lightTexture, ClientLevel level, float partialTick,
+                                  double cameraX, double cameraY, double cameraZ,
+                                  BlockPos source, WeatherSettings settings) {
+        if (settings.type().getTexture() == null || cameraY >= source.getY()) return;
+
+        double sourceX = source.getX() + 0.5D;
+        double sourceZ = source.getZ() + 0.5D;
+        double cameraDx = cameraX - sourceX;
+        double cameraDz = cameraZ - sourceZ;
+        if (cameraDx * cameraDx + cameraDz * cameraDz > 32.0D * 32.0D) return;
+
+        double cameraDistance = Math.sqrt(cameraDx * cameraDx + cameraDz * cameraDz);
+        double widthX = cameraDistance > 0.001D ? -cameraDz / cameraDistance : 1.0D;
+        double widthZ = cameraDistance > 0.001D ? cameraDx / cameraDistance : 0.0D;
+
+        double fallX = settings.fallDirection().x();
+        double fallZ = settings.fallDirection().y();
+        double uvDriftX = settings.uvDrift().x();
+        double uvDriftY = settings.uvDrift().y();
+        double topY = source.getY() - 0.01D;
+        double time = (double) level.getGameTime() + partialTick;
+
+        lightTexture.turnOnLightLayer();
+        try {
+            RenderSystem.enableDepthTest();
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(false);
+            RenderSystem.disableCull();
+            RenderSystem.setShader(GameRenderer::getParticleShader);
+            RenderSystem.setShaderTexture(0, settings.type().getTexture());
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+            BufferBuilder builder = null;
+            for (int ix = 0; ix < 3; ix++) {
+                for (int iz = 0; iz < 3; iz++) {
+                    double startX = source.getX() + (ix + 0.5D) / 3.0D;
+                    double startZ = source.getZ() + (iz + 0.5D) / 3.0D;
+                    int surfaceY = getSurfaceHeight(level, Mth.floor(startX), Mth.floor(startZ));
+                    if (surfaceY >= topY) continue;
+
+                    double verticalSpan = Math.min(64.0D, topY - surfaceY);
+                    if (verticalSpan <= 0.05D) continue;
+
+                    double driftX = fallX * verticalSpan;
+                    double driftZ = fallZ * verticalSpan;
+                    double clip = getEdgeClipFraction(level, startX, startZ, topY,
+                            verticalSpan, driftX, driftZ);
+                    if (clip <= 0.001D) continue;
+
+                    int lightY = Mth.floor(topY);
+                    LIGHT_POS.set(Mth.floor(startX), lightY, Mth.floor(startZ));
+                    int packedLight = LevelRenderer.getLightColor(level, LIGHT_POS);
+
+                    int seedX = source.getX() * 3 + ix;
+                    int seedZ = source.getZ() * 3 + iz;
+                    double uInitial = hash01(seedX, seedZ, 11);
+                    double uVelocity = signedHash(seedX, seedZ, 12) * uvDriftX;
+                    double vInitial = hash01(seedX, seedZ, 13);
+                    double vVelocity = signedHash(seedX, seedZ, 14) * uvDriftY;
+                    double scroll = fract(time * settings.fallSpeed());
+                    double uOffset = fract(uInitial + time * uVelocity);
+                    double vOffset = fract(vInitial + scroll + time * vVelocity);
+
+                    if (builder == null) {
+                        builder = Tesselator.getInstance().begin(
+                                VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+                    }
+
+                    renderLeakColumn(builder, cameraX, cameraY, cameraZ,
+                            startX, startZ, topY, verticalSpan, driftX, driftZ,
+                            widthX, widthZ, 0.20D, clip, uOffset, vOffset,
+                            220, packedLight);
+                }
+            }
+
+            if (builder != null) {
+                BufferUploader.drawWithShader(builder.buildOrThrow());
+            }
+        } finally {
+            RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            lightTexture.turnOffLightLayer();
+        }
+    }
+
+    private static void renderLeakColumn(BufferBuilder builder,
+                                         double cameraX, double cameraY, double cameraZ,
+                                         double topX, double topZ, double topY,
+                                         double verticalSpan, double driftX, double driftZ,
+                                         double widthX, double widthZ, double width,
+                                         double clip, double uOffset, double vOffset,
+                                         int alpha, int packedLight) {
+        double halfWidth = width * 0.5D;
+        double leftX = topX - widthX * halfWidth;
+        double leftZ = topZ - widthZ * halfWidth;
+        double rightX = topX + widthX * halfWidth;
+        double rightZ = topZ + widthZ * halfWidth;
+
+        double bottomY = topY - verticalSpan * clip;
+        double bottomLeftX = leftX + driftX * clip;
+        double bottomLeftZ = leftZ + driftZ * clip;
+        double bottomRightX = rightX + driftX * clip;
+        double bottomRightZ = rightZ + driftZ * clip;
+
+        double vTop = topY * UV_SCALE + vOffset;
+        double vBottom = bottomY * UV_SCALE + vOffset;
+
+        addVertex(builder, leftX - cameraX, topY - cameraY, leftZ - cameraZ,
+                uOffset, vTop, alpha, packedLight, null);
+        addVertex(builder, rightX - cameraX, topY - cameraY, rightZ - cameraZ,
+                1.0D + uOffset, vTop, alpha, packedLight, null);
+        addVertex(builder, bottomRightX - cameraX, bottomY - cameraY, bottomRightZ - cameraZ,
+                1.0D + uOffset, vBottom, alpha, packedLight, null);
+        addVertex(builder, bottomLeftX - cameraX, bottomY - cameraY, bottomLeftZ - cameraZ,
+                uOffset, vBottom, alpha, packedLight, null);
+    }
+
     private static double getEdgeClipFraction(ClientLevel level, double startX, double startZ, double topY, double verticalSpan, double driftX, double driftZ) {
         double driftLength = Math.sqrt(driftX * driftX + driftZ * driftZ);
 
