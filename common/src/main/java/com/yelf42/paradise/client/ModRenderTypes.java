@@ -192,8 +192,10 @@ public class ModRenderTypes extends RenderType {
                 VertexFormat.Mode.QUADS, 256, false, false,
                 () -> {
                     int texture = DigitalSkyPortalRenderer.capture(settings);
+                    int weatherTexture = DigitalSkyPortalRenderer.activeWeatherTexture();
                     base.setupRenderState();
                     if (texture != 0) RenderSystem.setShaderTexture(0, texture);
+                    if (weatherTexture != 0) RenderSystem.setShaderTexture(1, weatherTexture);
                 },
                 base::clearRenderState) {};
     }
