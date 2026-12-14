@@ -32,8 +32,8 @@ public class DigitalSkyBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        // The sky portal is drawn by the block-entity renderer.
-        return RenderShape.INVISIBLE;
+        // Keep the existing block model visible until the portal renderer is installed.
+        return RenderShape.MODEL;
     }
 
     @Override
