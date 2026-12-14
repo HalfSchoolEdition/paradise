@@ -23,6 +23,8 @@ import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -30,9 +32,17 @@ import org.jetbrains.annotations.Nullable;
 public class DigitalSkyBlock extends BaseEntityBlock {
 
     public static final MapCodec<DigitalSkyBlock> CODEC = simpleCodec(DigitalSkyBlock::new);
+    public static final IntegerProperty LIGHT_LEVEL = IntegerProperty.create("light_level", 0, 15);
 
     public DigitalSkyBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(LIGHT_LEVEL, 0));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(LIGHT_LEVEL);
     }
 
     @Override
@@ -51,21 +61,6 @@ public class DigitalSkyBlock extends BaseEntityBlock {
         return new DigitalSkyBlockEntity(pos, state);
     }
 
-    @Override
-    public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof DigitalSkyBlockEntity skyBlock)) {
-            return 0;
-        }
-
-        VisualSettings visualSettings = skyBlock.getVisualSettings();
-        if (visualSettings == null) {
-            var dimensionSettings = ParadiseDimensionUtil.getSettings(level);
-            if (dimensionSettings == null) return 0;
-            visualSettings = dimensionSettings.visualSettings();
-        }
-
-        return Math.round(visualSettings.ambientLight() * 15.0F);
-    }
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
