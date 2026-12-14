@@ -96,7 +96,14 @@ public final class RippleParticle extends TextureSheetParticle {
 
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-            Color4f color = getRippleColor(level);
+            // Digital Sky blocks send their own preset color with the particle
+            // event, so adjacent blocks can produce differently tinted ripples.
+            Color4f color = new Color4f(
+                    Mth.clamp((float) xSpeed, 0.0F, 1.0F),
+                    Mth.clamp((float) ySpeed, 0.0F, 1.0F),
+                    Mth.clamp((float) zSpeed, 0.0F, 1.0F),
+                    1.0F
+            );
             return new RippleParticle(level, x, y, z, color, sprites);
         }
     }
