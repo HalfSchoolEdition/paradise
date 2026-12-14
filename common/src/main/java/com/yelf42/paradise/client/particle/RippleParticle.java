@@ -19,8 +19,6 @@ public final class RippleParticle extends TextureSheetParticle {
 
     private static final double FADE_EXPONENT = 3.0;
 
-    private static final Color4f FALLBACK_COLOR = new Color4f(1.0F, 1.0F, 1.0F, 1.0F);
-
     private final SpriteSet sprites;
     private final double startingHeight;
     private final float baseAlpha;
