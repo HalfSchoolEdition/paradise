@@ -1,6 +1,6 @@
 package com.yelf42.paradise.client;
 
-import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.NativeImage;\nimport com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;\nimport com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -146,6 +146,54 @@ public class ModRenderTypes extends RenderType {
         } catch (Exception e) {
             throw new RuntimeException("Failed to create hologram render type", e);
         }
+    }
+
+
+    // Digital Sky: the texture is captured on demand for each distinct block preset.
+    public static ShaderInstance digitalSkyPortalShader;
+    private static final ShaderStateShard RENDERTYPE_DIGITAL_SKY_PORTAL_SHADER = new ShaderStateShard(() -> digitalSkyPortalShader);
+    private static final java.util.Map<VisualSettings, RenderType> DIGITAL_SKY_PORTAL_TYPES = new java.util.HashMap<>();
+    private static final java.util.Set<RenderType> DIGITAL_SKY_PORTAL_USED = new java.util.LinkedHashSet<>();
+
+    public static void setDigitalSkyPortalShader(ShaderInstance shader) {
+        digitalSkyPortalShader = shader;
+    }
+
+    public static RenderType digitalSkyPortal(VisualSettings settings) {
+        RenderType type = DIGITAL_SKY_PORTAL_TYPES.computeIfAbsent(settings, ModRenderTypes::createDigitalSkyPortal);
+        DIGITAL_SKY_PORTAL_USED.add(type);
+        return type;
+    }
+
+    public static java.util.List<RenderType> takeDigitalSkyPortalTypes() {
+        java.util.List<RenderType> result = java.util.List.copyOf(DIGITAL_SKY_PORTAL_USED);
+        DIGITAL_SKY_PORTAL_USED.clear();
+        return result;
+    }
+
+    private static RenderType createDigitalSkyPortal(VisualSettings settings) {
+        RenderType.CompositeState state = RenderType.CompositeState.builder()
+                .setShaderState(RENDERTYPE_DIGITAL_SKY_PORTAL_SHADER)
+                .setTextureState(new EmptyTextureStateShard(() -> {}, () -> {}))
+                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setDepthTestState(LEQUAL_DEPTH_TEST)
+                .setCullState(NO_CULL)
+                .setLightmapState(NO_LIGHTMAP)
+                .setOverlayState(NO_OVERLAY)
+                .setWriteMaskState(COLOR_WRITE)
+                .createCompositeState(false);
+
+        RenderType base = RenderType.create("paradise_digital_sky_portal", DefaultVertexFormat.POSITION,
+                VertexFormat.Mode.QUADS, 256, false, false, state);
+
+        return new RenderType("paradise_digital_sky_portal", DefaultVertexFormat.POSITION,
+                VertexFormat.Mode.QUADS, 256, false, false,
+                () -> {
+                    int texture = DigitalSkyPortalRenderer.capture(settings);
+                    base.setupRenderState();
+                    if (texture != 0) RenderSystem.setShaderTexture(0, texture);
+                },
+                base::clearRenderState) {};
     }
 
     public static void setPixelizeShader(ShaderInstance shader) {
