@@ -12,7 +12,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderBuffers;
-import com.yelf42.paradise.mixin.LevelRendererWeatherAccessor;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -94,13 +93,6 @@ public final class DigitalSkyPortalRenderer {
                         () -> FogRenderer.setupFog(context.camera, FogRenderer.FogMode.FOG_SKY,
                                 renderDistance, hasSpecialFog, context.partialTick)
                 );
-                RenderSystem.depthMask(false);
-                ((LevelRendererWeatherAccessor)(Object)context.renderer).paradise$renderSnowAndRain(
-                        minecraft.gameRenderer.lightTexture(),
-                        context.partialTick,
-                        cameraPosition.x, cameraPosition.y, cameraPosition.z
-                );
-                RenderSystem.depthMask(true);
                 RenderSystem.disableBlend();
             } finally {
                 modelViewStack.popMatrix();
