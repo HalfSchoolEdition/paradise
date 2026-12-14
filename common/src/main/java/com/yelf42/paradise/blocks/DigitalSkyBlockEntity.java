@@ -44,8 +44,8 @@ public class DigitalSkyBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void onLoad() {
-        super.onLoad();
+    public void setLevel(net.minecraft.world.level.Level level) {
+        super.setLevel(level);
         refreshLightLevel();
     }
 
