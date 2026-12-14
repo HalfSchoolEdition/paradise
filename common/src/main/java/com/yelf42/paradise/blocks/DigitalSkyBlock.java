@@ -104,8 +104,10 @@ public class DigitalSkyBlock extends BaseEntityBlock {
     @Override
     public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
         super.fallOn(level, state, pos, entity, fallDistance);
-        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
+        if (!level.isClientSide || !ParadiseDimensionUtil.isParadiseDimension(level)) return;
 
+        // The block entity's VisualSettings are synchronized to the client.
+        // Read the colour locally rather than sending it through particle packets.
         VisualSettings visualSettings = null;
         if (level.getBlockEntity(pos) instanceof DigitalSkyBlockEntity skyBlock) {
             visualSettings = skyBlock.getVisualSettings();
@@ -123,21 +125,13 @@ public class DigitalSkyBlock extends BaseEntityBlock {
                         .orElse(visualSettings.skySettings().skyColor());
 
         Vec3 position = entity.getPosition(0);
-        double particleX = position.x + (level.random.nextDouble() - 0.5) * 0.5;
-        double particleY = pos.getY() + 1.01;
-        double particleZ = position.z + (level.random.nextDouble() - 0.5) * 0.5;
-
-        // A zero-count particle packet forwards x/y/z speed values directly to
-        // the particle provider. Use the server packet path so the RGB payload
-        // reaches every client instead of being lost on server-side addParticle.
-        if (level instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(
-                    ModParticles.RIPPLE,
-                    particleX, particleY, particleZ,
-                    0,
-                    rippleColor.r(), rippleColor.g(), rippleColor.b(),
-                    0.0
-            );
-        }
+        level.addParticle(
+                ModParticles.RIPPLE,
+                position.x + (level.random.nextDouble() - 0.5) * 0.5,
+                pos.getY() + 1.01,
+                position.z + (level.random.nextDouble() - 0.5) * 0.5,
+                rippleColor.r(), rippleColor.g(), rippleColor.b()
+        );
     }
+}
 }
