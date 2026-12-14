@@ -2,10 +2,6 @@ package com.yelf42.paradise.client.particle;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yelf42.paradise.dimensions.settings.Color4f;
-import com.yelf42.paradise.dimensions.settings.FogSettings;
-import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
-import com.yelf42.paradise.dimensions.settings.VisualSettings;
-import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
@@ -44,18 +40,6 @@ public final class RippleParticle extends TextureSheetParticle {
 
         setSpriteFromAge(sprites);
         scale(INITIAL_SCALE);
-    }
-
-    private static Color4f getRippleColor(ClientLevel level) {
-        ParadiseDimensionSettings settings = ParadiseDimensionUtil.getSettings(level);
-
-        if (settings == null) {
-            return FALLBACK_COLOR;
-        }
-
-        VisualSettings visual = settings.visualSettings();
-
-        return visual.fogSettings().map(FogSettings::color).orElse(visual.skySettings().skyColor());
     }
 
     @Override
