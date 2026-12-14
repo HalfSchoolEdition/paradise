@@ -193,7 +193,7 @@ public class ParadiseNeoforgeClient {
             context.enqueueWork(() -> Minecraft.getInstance().setScreen(new SkySettingsScreen(payload.settings(), payload.defaultSettings(), updatedSettings -> PacketDistributor.sendToServer(new ModPackets.SetDimensionVisualSettingsPayload(payload.dimensionId(), updatedSettings)))));
         }
 
-        public static void handleOpenWeatherSettings(ModPackets.OpenWeatherSettingsPayload payload, IPayloadContext context) {
+        public static void handleOpenDigitalSkyBlockSettings(ModPackets.OpenDigitalSkyBlockSettingsPayload payload, IPayloadContext context) {\n            context.enqueueWork(() -> Minecraft.getInstance().setScreen(new SkySettingsScreen(payload.settings(), payload.defaultSettings(), updated -> PacketDistributor.sendToServer(new ModPackets.SetDigitalSkyBlockSettingsPayload(payload.pos(), updated)))));\n        }\n\n        public static void handleOpenWeatherSettings(ModPackets.OpenWeatherSettingsPayload payload, IPayloadContext context) {
             context.enqueueWork(() -> Minecraft.getInstance().setScreen(new WeatherSettingsScreen(payload.settings(), payload.defaultSettings(), updatedSettings -> PacketDistributor.sendToServer(new ModPackets.SetDimensionVisualSettingsPayload(payload.dimensionId(), updatedSettings)))));
         }
 
