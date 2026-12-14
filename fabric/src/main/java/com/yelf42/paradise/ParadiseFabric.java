@@ -1,6 +1,9 @@
 package com.yelf42.paradise;
 
 import com.yelf42.paradise.blocks.DigitalWhitelistControllerBlockEntity;
+import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.nbt.NbtOps;
 import com.yelf42.paradise.dimensions.IntrudersSavedData;
 import com.yelf42.paradise.dimensions.WhitelistsSavedData;
 import com.yelf42.paradise.entities.DigitalFish;
@@ -84,6 +87,8 @@ public class ParadiseFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenFogSettingsPayload.ID, ModPackets.OpenFogSettingsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenSkySettingsPayload.ID, ModPackets.OpenSkySettingsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenWeatherSettingsPayload.ID, ModPackets.OpenWeatherSettingsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ModPackets.OpenDigitalSkyBlockSettingsPayload.ID, ModPackets.OpenDigitalSkyBlockSettingsPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(ModPackets.SetDigitalSkyBlockSettingsPayload.ID, ModPackets.SetDigitalSkyBlockSettingsPayload.CODEC);
 
         registerC2SPackets();
 
@@ -104,7 +109,7 @@ public class ParadiseFabric implements ModInitializer {
         FabricDefaultAttributeRegistry.register(ModEntities.DIGITAL_FISH, DigitalFish.createAttributes());
     }
 
-    private void registerC2SPackets() {
+    private void registerC2SPackets() {\n        ServerPlayNetworking.registerGlobalReceiver(ModPackets.SetDigitalSkyBlockSettingsPayload.ID, (payload, context) -> context.server().execute(() -> {\n            ServerPlayer player = context.player();\n            BlockPos pos = payload.pos();\n            if (player.serverLevel().isOutsideBuildHeight(pos) || player.distanceToSqr(pos.getCenter()) > 64.0) return;\n            if (!player.isCreative() && !player.mayBuild()) return;\n            if (!com.yelf42.paradise.dimensions.settings.VisualSettings.CODEC.encodeStart(NbtOps.INSTANCE, payload.settings()).result().isPresent()) return;\n            if (player.serverLevel().getBlockEntity(pos) instanceof DigitalSkyBlockEntity sky) sky.setVisualSettings(payload.settings());\n        }));\n
         ServerPlayNetworking.registerGlobalReceiver(ModPackets.MutateWhitelistPayload.ID, (payload, context) -> {
             ResourceLocation dimId = payload.dimensionId();
             ModPackets.MutateWhitelistPayload.Action mutation = payload.action();
