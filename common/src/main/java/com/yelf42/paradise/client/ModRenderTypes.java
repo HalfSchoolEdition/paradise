@@ -1,6 +1,8 @@
 package com.yelf42.paradise.client;
 
-import com.mojang.blaze3d.platform.NativeImage;\nimport com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;\nimport com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
