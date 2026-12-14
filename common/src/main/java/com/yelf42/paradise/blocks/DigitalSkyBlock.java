@@ -123,12 +123,21 @@ public class DigitalSkyBlock extends BaseEntityBlock {
                         .orElse(visualSettings.skySettings().skyColor());
 
         Vec3 position = entity.getPosition(0);
-        level.addParticle(
-                ModParticles.RIPPLE,
-                position.x + (level.random.nextDouble() - 0.5) * 0.5,
-                pos.getY() + 1.01,
-                position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                rippleColor.r(), rippleColor.g(), rippleColor.b()
-        );
+        double particleX = position.x + (level.random.nextDouble() - 0.5) * 0.5;
+        double particleY = pos.getY() + 1.01;
+        double particleZ = position.z + (level.random.nextDouble() - 0.5) * 0.5;
+
+        // A zero-count particle packet forwards x/y/z speed values directly to
+        // the particle provider. Use the server packet path so the RGB payload
+        // reaches every client instead of being lost on server-side addParticle.
+        if (level instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(
+                    ModParticles.RIPPLE,
+                    particleX, particleY, particleZ,
+                    0,
+                    rippleColor.r(), rippleColor.g(), rippleColor.b(),
+                    0.0
+            );
+        }
     }
 }
