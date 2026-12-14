@@ -11,10 +11,14 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ORG_GRADLE_PROJECT_gprUser: ${{ github.actor }}
+      ORG_GRADLE_PROJECT_gprKey: ${{ github.token }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
