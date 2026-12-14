@@ -286,7 +286,7 @@ public class LevelRendererMixin {
     @Unique
     private void paradise$renderDigitalSkyLeaks(LightTexture lightTexture, float partialTick,
                                                  double cameraX, double cameraY, double cameraZ,
-                                                 @Nullable ParadiseDimensionSettings dimensionSettings) {
+                                                 ParadiseDimensionSettings dimensionSettings) {
         int minChunkX = Mth.floor((cameraX - 32.0D) / 16.0D);
         int maxChunkX = Mth.floor((cameraX + 32.0D) / 16.0D);
         int minChunkZ = Mth.floor((cameraZ - 32.0D) / 16.0D);
