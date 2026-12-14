@@ -59,15 +59,11 @@ public final class ParadiseWeatherRenderer {
         double uvDriftY = uvDrift.y();
         double fallSpeed = settings.fallSpeed();
 
-        // Portal captures need the complete world-space rain column. A camera-
-        // centered 20-block segment creates a visible gap between the portal
-        // texture and its underside continuation when the portal is farther away.
-        double topY = viewRotation != null
-                ? level.getMaxBuildHeight()
-                : cameraY + RENDER_RADIUS;
-        double verticalSpan = viewRotation != null
-                ? (double) level.getMaxBuildHeight() - level.getMinBuildHeight()
-                : RENDER_RADIUS * 2.0D;
+        // Keep captured rain inside the same camera-relative volume as
+        // ordinary weather. Extending columns to the world's build limits
+        // pushes vertices beyond the camera's far plane and breaks depth tests.
+        double topY = cameraY + RENDER_RADIUS;
+        double verticalSpan = RENDER_RADIUS * 2.0D;
 
         int centerX = Mth.floor(cameraX + fallX * cameraY);
         int centerZ = Mth.floor(cameraZ + fallZ * cameraY);
@@ -126,25 +122,12 @@ public final class ParadiseWeatherRenderer {
                         continue;
                     }
 
-                    // Match Paradise's original per-column billboard orientation:
-                    // each rain strip faces the camera from its own horizontal position.
-                    // Build the billboard width perpendicular to the actual
-                    // wind-driven fall vector, not merely in the horizontal plane.
-                    // This keeps the rain sheet facing the camera at different
-                    // elevations instead of appearing edge-on as camera height changes.
-                    double widthBaseX = distance > 0.001D ? relativeZ / distance : 1.0D;
-                    double widthBaseZ = distance > 0.001D ? -relativeX / distance : 0.0D;
-                    double fallLengthSquared = 1.0D + fallX * fallX + fallZ * fallZ;
-                    double widthProjection = widthBaseX * fallX + widthBaseZ * fallZ;
-                    double widthX = widthBaseX - widthProjection * fallX / fallLengthSquared;
-                    double widthY = widthProjection / fallLengthSquared;
-                    double widthZ = widthBaseZ - widthProjection * fallZ / fallLengthSquared;
-                    double widthLength = Math.sqrt(widthX * widthX + widthY * widthY + widthZ * widthZ);
-                    if (widthLength > 0.000001D) {
-                        widthX /= widthLength;
-                        widthY /= widthLength;
-                        widthZ /= widthLength;
-                    }
+                    // Preserve the original camera-facing horizontal billboard.
+                    // A wind-tilted width vector changes the projected depth of
+                    // the sheet and is not needed for the portal aperture.
+                    double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
+                    double widthY = 0.0D;
+                    double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
 
                     double topX = columnX - fallX * topY;
                     double topZ = columnZ - fallZ * topY;
@@ -273,8 +256,12 @@ public final class ParadiseWeatherRenderer {
         double columnX = gridX + 0.5D;
         double columnZ = gridZ + 0.5D;
         double topY = source.getY() - 0.001D;
-        double verticalSpan = topY - level.getMinBuildHeight();
-        if (verticalSpan <= 0.05D) return;
+        double bottomY = cameraY - RENDER_RADIUS;
+        // The continuation only needs to bridge the visible weather volume
+        // below the aperture. Do not build a world-height quad from the block
+        // all the way to the minimum build height.
+        if (topY > cameraY + RENDER_RADIUS || topY <= bottomY + 0.05D) return;
+        double verticalSpan = topY - bottomY;
 
         double topX = columnX - fallX * topY;
         double topZ = columnZ - fallZ * topY;
@@ -295,19 +282,9 @@ public final class ParadiseWeatherRenderer {
                 (1.0D - distanceRatio * distanceRatio) * 0.5D + 0.5D) * 255.0D);
         if (alpha <= 0) return;
 
-        double widthBaseX = distance > 0.001D ? relativeZ / distance : 1.0D;
-        double widthBaseZ = distance > 0.001D ? -relativeX / distance : 0.0D;
-        double fallLengthSquared = 1.0D + fallX * fallX + fallZ * fallZ;
-        double widthProjection = widthBaseX * fallX + widthBaseZ * fallZ;
-        double widthX = widthBaseX - widthProjection * fallX / fallLengthSquared;
-        double widthY = widthProjection / fallLengthSquared;
-        double widthZ = widthBaseZ - widthProjection * fallZ / fallLengthSquared;
-        double widthLength = Math.sqrt(widthX * widthX + widthY * widthY + widthZ * widthZ);
-        if (widthLength > 0.000001D) {
-            widthX /= widthLength;
-            widthY /= widthLength;
-            widthZ /= widthLength;
-        }
+        double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
+        double widthY = 0.0D;
+        double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
 
         double time = (double) level.getGameTime() + partialTick;
         double uInitial = hash01(gridX, gridZ, 0);
