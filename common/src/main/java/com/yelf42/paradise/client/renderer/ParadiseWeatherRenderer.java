@@ -116,8 +116,25 @@ public final class ParadiseWeatherRenderer {
 
             BufferBuilder builder = null;
 
+            // Rain sheets are translucent and do not write depth. Draw them
+            // back-to-front so a farther sheet cannot be blended over a nearer
+            // one merely because its grid coordinates were visited later.
+            java.util.List<RainCell> renderOrder = new java.util.ArrayList<>(
+                    (RENDER_RADIUS * 2 + 1) * (RENDER_RADIUS * 2 + 1));
             for (int x = centerX - RENDER_RADIUS; x <= centerX + RENDER_RADIUS; x++) {
                 for (int z = centerZ - RENDER_RADIUS; z <= centerZ + RENDER_RADIUS; z++) {
+                    double columnX = x + 0.5D - fallX * cameraY;
+                    double columnZ = z + 0.5D - fallZ * cameraY;
+                    double dx = columnX - cameraX;
+                    double dz = columnZ - cameraZ;
+                    renderOrder.add(new RainCell(x, z, dx * dx + dz * dz));
+                }
+            }
+            renderOrder.sort(java.util.Comparator.comparingDouble(RainCell::distanceSquared).reversed());
+
+            for (RainCell cell : renderOrder) {
+                    int x = cell.x();
+                    int z = cell.z();
 
                     double columnX = x + 0.5D;
                     double columnZ = z + 0.5D;
@@ -221,7 +238,6 @@ public final class ParadiseWeatherRenderer {
                     }
 
                     renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthY, widthZ, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight, viewRotation);
-                }
             }
 
             if (builder != null) {
@@ -579,6 +595,8 @@ public final class ParadiseWeatherRenderer {
                 .setColor(255, 255, 255, alpha)
                 .setLight(packedLight);
     }
+
+    private record RainCell(int x, int z, double distanceSquared) {}
 
     private static double hash01(int x, int z, int salt) {
         long value = (long) x * 3129871L ^ (long) z * 116129781L ^ (long) salt * 42317861L;
