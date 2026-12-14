@@ -82,10 +82,16 @@ public final class ParadiseWeatherRenderer {
         lightTexture.turnOnLightLayer();
 
         try {
-            // Both ordinary and captured precipitation use real scene depth.
-            // A captured pass supplies the main world's copied depth attachment,
-            // so world geometry—not a heightmap approximation—occludes its rain.
-            RenderSystem.enableDepthTest();
+            // Ordinary weather is part of the world and must be occluded by
+            // world geometry. Captured weather is the content *behind* a Digital
+            // Sky aperture: the portal face itself is depth-tested when composited,
+            // so testing against the surrounding world's depth here incorrectly
+            // hides rain behind geometry on the far side of the aperture.
+            if (viewRotation == null) {
+                RenderSystem.enableDepthTest();
+            } else {
+                RenderSystem.disableDepthTest();
+            }
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.depthMask(false);
