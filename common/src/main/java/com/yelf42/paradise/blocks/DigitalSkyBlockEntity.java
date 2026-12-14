@@ -57,7 +57,7 @@ public class DigitalSkyBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         if (visualSettings != null) {
             DataResult<net.minecraft.nbt.Tag> encoded = VisualSettings.CODEC.encodeStart(NbtOps.INSTANCE, visualSettings);
-            encoded.resultOrPartial(message -> LOGGER.warn("Could not save Digital Sky settings at {}: {}", worldPosition, message))
+            encoded.resultOrPartial(message -> Paradise.LOGGER.warn("Could not save Digital Sky settings at {}: {}", worldPosition, message))
                     .ifPresent(value -> tag.put("visual_settings", value));
         }
     }
