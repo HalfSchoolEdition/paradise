@@ -3,6 +3,9 @@ package com.yelf42.paradise.blocks;
 import com.mojang.serialization.MapCodec;
 import com.yelf42.paradise.registry.ModPackets;
 import com.yelf42.paradise.registry.ModParticles;
+import com.yelf42.paradise.dimensions.settings.Color4f;
+import com.yelf42.paradise.dimensions.settings.FogSettings;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -103,13 +106,29 @@ public class DigitalSkyBlock extends BaseEntityBlock {
         super.fallOn(level, state, pos, entity, fallDistance);
         if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
 
+        VisualSettings visualSettings = null;
+        if (level.getBlockEntity(pos) instanceof DigitalSkyBlockEntity skyBlock) {
+            visualSettings = skyBlock.getVisualSettings();
+        }
+        if (visualSettings == null) {
+            var dimensionSettings = ParadiseDimensionUtil.getSettings(level);
+            if (dimensionSettings != null) {
+                visualSettings = dimensionSettings.visualSettings();
+            }
+        }
+
+        Color4f rippleColor = visualSettings == null
+                ? new Color4f(1.0F, 1.0F, 1.0F, 1.0F)
+                : visualSettings.fogSettings().map(FogSettings::color)
+                        .orElse(visualSettings.skySettings().skyColor());
+
         Vec3 position = entity.getPosition(0);
         level.addParticle(
                 ModParticles.RIPPLE,
                 position.x + (level.random.nextDouble() - 0.5) * 0.5,
                 pos.getY() + 1.01,
                 position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                0, 0, 0
+                rippleColor.r(), rippleColor.g(), rippleColor.b()
         );
     }
 }
