@@ -2,6 +2,7 @@ package com.yelf42.paradise;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.yelf42.paradise.client.ModRenderTypes;
+import com.yelf42.paradise.client.renderer.blockentity.DigitalSkyBlockEntityRenderer;
 import com.yelf42.paradise.client.gui.screens.*;
 import com.yelf42.paradise.client.particle.DigitalParticle;
 import com.yelf42.paradise.client.particle.RippleParticle;
@@ -75,6 +76,12 @@ public class ParadiseFabricClient implements ClientModInitializer {
                     DefaultVertexFormat.NEW_ENTITY,
                     ModRenderTypes::setPixelizeShader
             );
+
+            context.register(
+                    Paradise.identifier("digital_sky_portal"),
+                    DefaultVertexFormat.POSITION,
+                    ModRenderTypes::setDigitalSkyPortalShader
+            );
         });
 
         // Blocks
@@ -142,6 +149,7 @@ public class ParadiseFabricClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModBlockEntities.DIGITAL_TRANSIT_RECORD, (context) -> new DigitalSymbolRenderer<>(context, Paradise.identifier("textures/entity/info_symbol.png"), 1.45));
         BlockEntityRenderers.register(ModBlockEntities.DIGITAL_WHITELISTER, DigitalWhitelisterRenderer::new);
         BlockEntityRenderers.register(ModBlockEntities.WARNING_LIGHT, WarningLightBlockEntityRenderer::new);
+        BlockEntityRenderers.register(ModBlockEntities.DIGITAL_SKY, DigitalSkyBlockEntityRenderer::new);
 
         // Entities
         EntityRendererRegistry.register(ModEntities.CRASH_BOLT, CrashBoltRenderer::new);
