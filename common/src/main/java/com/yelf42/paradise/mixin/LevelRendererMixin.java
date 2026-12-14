@@ -47,7 +47,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(LevelRenderer.class)
-public class LevelRendererMixin implements LevelRendererWeatherAccessor {
+public class LevelRendererMixin {
 
     @Shadow
     private ClientLevel level;
@@ -65,17 +65,6 @@ public class LevelRendererMixin implements LevelRendererWeatherAccessor {
     private RenderBuffers renderBuffers;
     @Shadow
     private Frustum cullingFrustum;
-
-    @Shadow
-    private void renderSnowAndRain(LightTexture lightTexture, float partialTick,
-                                   double cameraX, double cameraY, double cameraZ) {
-    }
-
-    @Override
-    public void paradise$renderSnowAndRain(LightTexture lightTexture, float partialTick,
-                                           double cameraX, double cameraY, double cameraZ) {
-        renderSnowAndRain(lightTexture, partialTick, cameraX, cameraY, cameraZ);
-    }
 
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void shaderUniforms(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
@@ -335,6 +324,21 @@ public class LevelRendererMixin implements LevelRendererWeatherAccessor {
         }
 
         ParadiseSkyRenderer.renderCelestialBodies(poseStack, settings);
+
+        // renderSky is also used for Digital Sky portal captures. Render that
+        // block's precipitation here while its settings are scoped as active.
+        if (DigitalSkyPortalRenderer.activeSettings() != null) {
+            Vec3 cameraPosition = camera.getPosition();
+            settings.weatherSettings().ifPresent(weather ->
+                    ParadiseWeatherRenderer.render(
+                            this.minecraft.gameRenderer.lightTexture(),
+                            this.level,
+                            partialTick,
+                            cameraPosition.x, cameraPosition.y, cameraPosition.z,
+                            weather
+                    )
+            );
+        }
 
         if (settings.skySettings().skyType() == SkyType.STARRY) {
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
