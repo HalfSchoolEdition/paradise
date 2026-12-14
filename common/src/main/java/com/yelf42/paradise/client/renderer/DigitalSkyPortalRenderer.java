@@ -12,7 +12,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderBuffers;
-import net.minecraft.client.renderer.LightTexture;
 import com.yelf42.paradise.mixin.LevelRendererWeatherAccessor;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
