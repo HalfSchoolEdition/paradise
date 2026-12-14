@@ -2,10 +2,11 @@ package com.yelf42.paradise.blocks;
 
 import com.mojang.serialization.MapCodec;
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.dimensions.settings.Color4f;
 import com.yelf42.paradise.registry.ModParticles;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -48,15 +49,17 @@ public class DigitalBarrierBlock extends Block {
     @Override
     public void fallOn(Level level, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
         super.fallOn(level, state, pos, entity, fallDistance);
-        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
+        if (!level.isClientSide || !ParadiseDimensionUtil.isParadiseDimension(level)) return;
 
+        Color4f rippleColor = DigitalSkyBlock.getRippleColor(level, pos);
         Vec3 position = entity.getPosition(0);
         level.addParticle(
-                ModParticles.RIPPLE,
+                ColorParticleOption.create(ModParticles.RIPPLE,
+                        rippleColor.r(), rippleColor.g(), rippleColor.b()),
                 position.x + (level.random.nextDouble() - 0.5) * 0.5,
                 pos.getY() + 1.01,
                 position.z + (level.random.nextDouble() - 0.5) * 0.5,
-                0, 0, 0
+                0.0, 0.0, 0.0
         );
     }
 }
