@@ -4,7 +4,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.yelf42.paradise.dimensions.settings.Color4f;
 import com.yelf42.paradise.dimensions.settings.FogSettings;
 import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
-import com.yelf42.paradise.dimensions.settings.WeatherSettings;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
