@@ -31,7 +31,15 @@ public final class ParadiseWeatherRenderer {
         HEIGHT_CACHE.defaultReturnValue(HEIGHT_CACHE_MISS);
     }
 
-    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
+    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick,
+                              double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
+        render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, null);
+    }
+
+    /** Optional view rotation for off-screen captures with a neutral model-view matrix. */
+    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick,
+                              double cameraX, double cameraY, double cameraZ, WeatherSettings settings,
+                              org.joml.Quaternionf viewRotation) {
         if (settings.type().getTexture() == null) return;
 
         Vec2f fallDirection = settings.fallDirection();
@@ -167,7 +175,7 @@ public final class ParadiseWeatherRenderer {
                         builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
                     }
 
-                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthZ, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight);
+                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthZ, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight, viewRotation);
                 }
             }
 
@@ -248,7 +256,7 @@ public final class ParadiseWeatherRenderer {
         return height;
     }
 
-    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthZ, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight) {
+    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthZ, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight, org.joml.Quaternionf viewRotation) {
         double halfWidth = COLUMN_WIDTH * 0.5D;
 
         double topLeftX = topX - widthX * halfWidth;
@@ -270,20 +278,32 @@ public final class ParadiseWeatherRenderer {
         double vBottomRight = bottomRightY * UV_SCALE + vOffset;
 
         // Top-left
-        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTop, alpha, packedLight);
+        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTop, alpha, packedLight, viewRotation);
 
         // Top-right
-        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTop, alpha, packedLight);
+        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTop, alpha, packedLight, viewRotation);
 
         // Bottom-right
-        addVertex(builder, bottomRightX - cameraX, bottomRightY - cameraY, bottomRightZ - cameraZ, 1.0D + uOffset, vBottomRight, alpha, packedLight);
+        addVertex(builder, bottomRightX - cameraX, bottomRightY - cameraY, bottomRightZ - cameraZ, 1.0D + uOffset, vBottomRight, alpha, packedLight, viewRotation);
 
         // Bottom-left
-        addVertex(builder, bottomLeftX - cameraX, bottomLeftY - cameraY, bottomLeftZ - cameraZ, uOffset, vBottomLeft, alpha, packedLight);
+        addVertex(builder, bottomLeftX - cameraX, bottomLeftY - cameraY, bottomLeftZ - cameraZ, uOffset, vBottomLeft, alpha, packedLight, viewRotation);
     }
 
-    private static void addVertex(BufferBuilder builder, double x, double y, double z, double u, double v, int alpha, int packedLight) {
-        builder.addVertex((float) x, (float) y, (float) z).setUv((float) u, (float) v).setColor(255, 255, 255, alpha).setLight(packedLight);
+    private static void addVertex(BufferBuilder builder, double x, double y, double z, double u, double v,
+                                  int alpha, int packedLight, org.joml.Quaternionf viewRotation) {
+        if (viewRotation != null) {
+            org.joml.Vector3f position = viewRotation.transform(
+                    new org.joml.Vector3f((float) x, (float) y, (float) z)
+            );
+            x = position.x;
+            y = position.y;
+            z = position.z;
+        }
+        builder.addVertex((float) x, (float) y, (float) z)
+                .setUv((float) u, (float) v)
+                .setColor(255, 255, 255, alpha)
+                .setLight(packedLight);
     }
 
     private static double hash01(int x, int z, int salt) {
