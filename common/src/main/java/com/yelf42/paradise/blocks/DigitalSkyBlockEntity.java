@@ -36,8 +36,30 @@ public class DigitalSkyBlockEntity extends BlockEntity {
         this.visualSettings = settings;
         setChanged();
 
+        refreshLightLevel();
+
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        refreshLightLevel();
+    }
+
+    private void refreshLightLevel() {
+        if (level == null || level.isClientSide) return;
+
+        int lightLevel = visualSettings == null
+                ? 0
+                : Math.round(visualSettings.ambientLight() * 15.0F);
+        BlockState state = getBlockState();
+        if (state.hasProperty(DigitalSkyBlock.LIGHT_LEVEL)
+                && state.getValue(DigitalSkyBlock.LIGHT_LEVEL) != lightLevel) {
+            level.setBlock(worldPosition, state.setValue(DigitalSkyBlock.LIGHT_LEVEL, lightLevel), 3);
+        } else {
             level.getLightEngine().checkBlock(worldPosition);
         }
     }
