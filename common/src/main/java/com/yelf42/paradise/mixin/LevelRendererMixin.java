@@ -335,7 +335,8 @@ public class LevelRendererMixin {
                             this.level,
                             partialTick,
                             cameraPosition.x, cameraPosition.y, cameraPosition.z,
-                            weather
+                            weather,
+                            camera.rotation().conjugate(new Quaternionf())
                     )
             );
         }
