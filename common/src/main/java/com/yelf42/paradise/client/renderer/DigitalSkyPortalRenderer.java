@@ -3,7 +3,18 @@ package com.yelf42.paradise.client.renderer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -166,6 +177,8 @@ public final class DigitalSkyPortalRenderer {
             try {
                 modelViewStack.identity();
                 RenderSystem.applyModelViewMatrix();
+                captureApertureDepth(minecraft.level, context.camera,
+                        context.camera.rotation().conjugate(new Quaternionf()));
                 ParadiseWeatherRenderer.render(
                         minecraft.gameRenderer.lightTexture(), minecraft.level,
                         context.partialTick, cameraPosition.x, cameraPosition.y, cameraPosition.z,
@@ -184,6 +197,84 @@ public final class DigitalSkyPortalRenderer {
         }
 
         return weatherTarget.getColorTextureId();
+    }
+
+    /**
+     * Builds a screen-space depth mask from the actual exposed faces of loaded
+     * Digital Sky blocks. The nearest face wins at each pixel through the
+     * ordinary depth test. Captured rain then uses GL_GREATER, retaining only
+     * fragments behind that nearest aperture face.
+     */
+    private static void captureApertureDepth(ClientLevel level, Camera camera, Quaternionf viewRotation) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Vec3 cameraPosition = camera.getPosition();
+        int renderDistance = minecraft.options.getEffectiveRenderDistance();
+        int centerChunkX = Mth.floor(cameraPosition.x) >> 4;
+        int centerChunkZ = Mth.floor(cameraPosition.z) >> 4;
+
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        RenderSystem.depthMask(true);
+        RenderSystem.disableBlend();
+        RenderSystem.disableCull();
+        GL11.glColorMask(false, false, false, false);
+        RenderSystem.setShader(GameRenderer::getPositionShader);
+
+        BufferBuilder builder = null;
+        try {
+            for (int chunkX = centerChunkX - renderDistance; chunkX <= centerChunkX + renderDistance; chunkX++) {
+                for (int chunkZ = centerChunkZ - renderDistance; chunkZ <= centerChunkZ + renderDistance; chunkZ++) {
+                    LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
+                    if (chunk == null) continue;
+
+                    for (var blockEntity : chunk.getBlockEntities().values()) {
+                        if (!(blockEntity instanceof DigitalSkyBlockEntity skyBlock) || skyBlock.isRemoved()) continue;
+                        BlockPos pos = skyBlock.getBlockPos();
+                        var state = skyBlock.getBlockState();
+
+                        for (Direction direction : Direction.values()) {
+                            if (!Block.shouldRenderFace(state, level, pos, direction, pos.relative(direction))) continue;
+                            if (builder == null) {
+                                builder = Tesselator.getInstance().begin(
+                                        VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+                            }
+                            addApertureFace(builder, pos, direction, cameraPosition, viewRotation);
+                        }
+                    }
+                }
+            }
+
+            if (builder != null) {
+                BufferUploader.drawWithShader(builder.buildOrThrow());
+            }
+        } finally {
+            GL11.glColorMask(true, true, true, true);
+            RenderSystem.depthMask(false);
+            RenderSystem.depthFunc(GL11.GL_GREATER);
+            RenderSystem.enableDepthTest();
+            RenderSystem.enableCull();
+        }
+    }
+
+    private static void addApertureFace(BufferBuilder builder, BlockPos pos, Direction direction,
+                                        Vec3 cameraPosition, Quaternionf viewRotation) {
+        float[][] vertices = switch (direction) {
+            case SOUTH -> new float[][]{{0,0,1},{1,0,1},{1,1,1},{0,1,1}};
+            case NORTH -> new float[][]{{1,0,0},{0,0,0},{0,1,0},{1,1,0}};
+            case EAST  -> new float[][]{{1,0,1},{1,0,0},{1,1,0},{1,1,1}};
+            case WEST  -> new float[][]{{0,0,0},{0,0,1},{0,1,1},{0,1,0}};
+            case UP    -> new float[][]{{0,1,1},{1,1,1},{1,1,0},{0,1,0}};
+            case DOWN  -> new float[][]{{0,0,0},{1,0,0},{1,0,1},{0,0,1}};
+        };
+
+        for (float[] vertex : vertices) {
+            org.joml.Vector3f relative = new org.joml.Vector3f(
+                    (float) (pos.getX() + vertex[0] - cameraPosition.x),
+                    (float) (pos.getY() + vertex[1] - cameraPosition.y),
+                    (float) (pos.getZ() + vertex[2] - cameraPosition.z));
+            viewRotation.transform(relative);
+            builder.addVertex(relative.x, relative.y, relative.z);
+        }
     }
 
     private static void restoreWorldFog(Minecraft minecraft, FrameContext context) {
