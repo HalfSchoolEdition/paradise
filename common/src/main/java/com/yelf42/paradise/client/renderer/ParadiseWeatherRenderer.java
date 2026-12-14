@@ -303,7 +303,7 @@ public final class ParadiseWeatherRenderer {
                         VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
                 renderLeakColumn(builder, cameraX, cameraY, cameraZ,
                         startX, startZ, topY, verticalSpan, driftX, driftZ,
-                        widthX, widthZ, 0.20D, clip, uOffset, vOffset,
+                        widthX, widthZ, COLUMN_WIDTH, clip, uOffset, vOffset,
                         220, packedLight);
             }
             if (builder != null) {
