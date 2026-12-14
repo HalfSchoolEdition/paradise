@@ -12,6 +12,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -50,6 +52,22 @@ public class DigitalSkyBlock extends BaseEntityBlock {
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         if (!ParadiseDimensionUtil.isParadiseDimension(context.getLevel())) return null;
         return super.getStateForPlacement(context);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level.isClientSide) return;
+
+        if (level.getBlockEntity(pos) instanceof DigitalSkyBlockEntity blockEntity
+                && blockEntity.getVisualSettings() == null) {
+            var dimensionSettings = ParadiseDimensionUtil.getSettings(level);
+            if (dimensionSettings != null) {
+                // Snapshot the dimension's current sky so this block owns its preset
+                // from the moment it is placed.
+                blockEntity.setVisualSettings(dimensionSettings.visualSettings());
+            }
+        }
     }
 
     @Override
