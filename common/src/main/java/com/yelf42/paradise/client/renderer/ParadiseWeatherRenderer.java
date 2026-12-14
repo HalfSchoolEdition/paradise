@@ -238,6 +238,7 @@ public final class ParadiseWeatherRenderer {
         // block from which this precipitation is supposed to emerge.
         double verticalSpan = topY - level.getMinBuildHeight();
         if (verticalSpan <= 0.05D) return;
+        int sourceColumnSurfaceY = getSurfaceHeightBelowSource(level, source);
 
         double driftX = fallX * verticalSpan;
         double driftZ = fallZ * verticalSpan;
@@ -260,7 +261,7 @@ public final class ParadiseWeatherRenderer {
                     double startZ = source.getZ() + (iz + 0.5D) / 3.0D;
 
                     double clip = getLeakEdgeClipFraction(level, startX, startZ,
-                            topY, verticalSpan, driftX, driftZ, source);
+                            topY, verticalSpan, driftX, driftZ, source, sourceColumnSurfaceY);
                     if (clip <= 0.001D) continue;
 
                     double relativeX = startX - cameraX;
@@ -318,12 +319,12 @@ public final class ParadiseWeatherRenderer {
                                                    double startX, double startZ,
                                                    double topY, double verticalSpan,
                                                    double driftX, double driftZ,
-                                                   BlockPos source) {
+                                                   BlockPos source, int sourceColumnSurfaceY) {
         double driftLength = Math.sqrt(driftX * driftX + driftZ * driftZ);
         int intervals = Math.max(1, (int) Math.ceil(driftLength / CLIP_SAMPLE_SPACING));
 
         if (intersectsLeakSurface(level, startX, startZ, topY,
-                verticalSpan, driftX, driftZ, 0.0D, source)) {
+                verticalSpan, driftX, driftZ, 0.0D, source, sourceColumnSurfaceY)) {
             return 0.0D;
         }
 
@@ -331,13 +332,13 @@ public final class ParadiseWeatherRenderer {
         for (int i = 1; i <= intervals; i++) {
             double progress = i / (double) intervals;
             if (intersectsLeakSurface(level, startX, startZ, topY,
-                    verticalSpan, driftX, driftZ, progress, source)) {
+                    verticalSpan, driftX, driftZ, progress, source, sourceColumnSurfaceY)) {
                 double low = previousProgress;
                 double high = progress;
                 for (int iteration = 0; iteration < CLIP_REFINEMENT_ITERATIONS; iteration++) {
                     double middle = (low + high) * 0.5D;
                     if (intersectsLeakSurface(level, startX, startZ, topY,
-                            verticalSpan, driftX, driftZ, middle, source)) {
+                            verticalSpan, driftX, driftZ, middle, source, sourceColumnSurfaceY)) {
                         high = middle;
                     } else {
                         low = middle;
@@ -355,7 +356,7 @@ public final class ParadiseWeatherRenderer {
                                                    double startX, double startZ,
                                                    double topY, double verticalSpan,
                                                    double driftX, double driftZ,
-                                                   double progress, BlockPos source) {
+                                                   double progress, BlockPos source, int sourceColumnSurfaceY) {
         double sampleX = startX + driftX * progress;
         double sampleZ = startZ + driftZ * progress;
         double sampleY = topY - verticalSpan * progress;
@@ -363,7 +364,7 @@ public final class ParadiseWeatherRenderer {
         int blockZ = Mth.floor(sampleZ);
 
         int surfaceY = blockX == source.getX() && blockZ == source.getZ()
-                ? getSurfaceHeightBelowSource(level, source)
+                ? sourceColumnSurfaceY
                 : level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
 
         return sampleY <= surfaceY;
