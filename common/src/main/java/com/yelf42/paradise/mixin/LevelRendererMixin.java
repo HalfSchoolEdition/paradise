@@ -10,6 +10,10 @@ import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
 import com.yelf42.paradise.client.renderer.DigitalSkyPortalRenderer;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
+import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.chunk.LevelChunk;
 import com.yelf42.paradise.dimensions.settings.*;
 import com.yelf42.paradise.registry.ModItems;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
@@ -263,6 +267,9 @@ public class LevelRendererMixin {
         }
 
         ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
+        // Physical underside leakage is independent of the captured portal weather.
+        paradise$renderDigitalSkyLeaks(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
+
         VisualSettings blockSettings = DigitalSkyPortalRenderer.activeSettings();
         if (dimensionSettings == null && blockSettings == null) {
             return;
@@ -277,6 +284,43 @@ public class LevelRendererMixin {
         weatherSettings.ifPresent(weather ->
                 ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
         );
+    }
+
+    @Unique
+    private void paradise$renderDigitalSkyLeaks(LightTexture lightTexture, float partialTick,
+                                                 double cameraX, double cameraY, double cameraZ,
+                                                 ParadiseDimensionSettings dimensionSettings) {
+        int minChunkX = Mth.floor((cameraX - 32.0D) / 16.0D);
+        int maxChunkX = Mth.floor((cameraX + 32.0D) / 16.0D);
+        int minChunkZ = Mth.floor((cameraZ - 32.0D) / 16.0D);
+        int maxChunkZ = Mth.floor((cameraZ + 32.0D) / 16.0D);
+
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
+                if (chunk == null) continue;
+
+                for (var blockEntity : chunk.getBlockEntities().values()) {
+                    if (!(blockEntity instanceof DigitalSkyBlockEntity skyBlock) || skyBlock.isRemoved()) continue;
+
+                    var pos = skyBlock.getBlockPos();
+                    // Do not emit a leak when another block covers the underside.
+                    if (!Block.shouldRenderFace(skyBlock.getBlockState(), level,
+                            pos, Direction.DOWN, pos.below())) continue;
+
+                    VisualSettings settings = skyBlock.getVisualSettings();
+                    if (settings == null && dimensionSettings != null) {
+                        settings = dimensionSettings.visualSettings();
+                    }
+                    if (settings == null) continue;
+
+                    settings.weatherSettings().ifPresent(weather ->
+                            ParadiseWeatherRenderer.renderLeak(lightTexture, level, partialTick,
+                                    cameraX, cameraY, cameraZ, pos, weather)
+                    );
+                }
+            }
+        }
     }
 
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
