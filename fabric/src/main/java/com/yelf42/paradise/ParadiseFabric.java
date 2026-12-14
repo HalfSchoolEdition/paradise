@@ -2,7 +2,6 @@ package com.yelf42.paradise;
 
 import com.yelf42.paradise.blocks.DigitalWhitelistControllerBlockEntity;
 import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.NbtOps;
 import com.yelf42.paradise.dimensions.IntrudersSavedData;
 import com.yelf42.paradise.dimensions.WhitelistsSavedData;
