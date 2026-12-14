@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -96,6 +97,18 @@ public final class DigitalSkyPortalRenderer {
                         () -> FogRenderer.setupFog(context.camera, FogRenderer.FogMode.FOG_SKY,
                                 renderDistance, hasSpecialFog, context.partialTick)
                 );
+
+                // The lower horizon is emitted separately from renderSky() in the world renderer.
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.disableCull();
+                var lowerSkyPose = new com.mojang.blaze3d.vertex.PoseStack();
+                lowerSkyPose.mulPose(context.camera.rotation().conjugate(new Quaternionf()));
+                ParadiseSkyRenderer.renderLowerSky(
+                        lowerSkyPose, context.partialTick, minecraft.level,
+                        (float) cameraPosition.y, settings
+                );
+                RenderSystem.enableCull();
                 RenderSystem.disableBlend();
             } finally {
                 modelViewStack.popMatrix();
