@@ -1,7 +1,7 @@
 package com.yelf42.paradise;
 
 
-import com.yelf42.paradise.blocks.DigitalWhitelistControllerBlockEntity;
+import com.yelf42.paradise.blocks.DigitalWhitelistControllerBlockEntity;\nimport com.yelf42.paradise.blocks.DigitalSkyBlockEntity;\nimport com.mojang.serialization.JsonOps;\nimport net.minecraft.nbt.NbtOps;
 import com.yelf42.paradise.dimensions.IntrudersSavedData;
 import com.yelf42.paradise.dimensions.WhitelistsSavedData;
 import com.yelf42.paradise.entities.DigitalFish;
@@ -220,7 +220,7 @@ public class ParadiseNeoforge {
     }
 
     public static class ServerPayloadHandler {
-        public static void handleMutateWhitelist(ModPackets.MutateWhitelistPayload payload, IPayloadContext context) {
+        public static void handleDigitalSkyBlockSettings(ModPackets.SetDigitalSkyBlockSettingsPayload payload, IPayloadContext context) {\n            if (!(context.player() instanceof ServerPlayer player)) return;\n            context.enqueueWork(() -> {\n                BlockPos pos = payload.pos();\n                if (player.serverLevel().isOutsideBuildHeight(pos) || player.distanceToSqr(pos.getCenter()) > 64.0) return;\n                if (!player.isCreative() && !player.mayBuild()) return;\n                if (!com.yelf42.paradise.dimensions.settings.VisualSettings.CODEC.encodeStart(NbtOps.INSTANCE, payload.settings()).result().isPresent()) return;\n                if (player.serverLevel().getBlockEntity(pos) instanceof DigitalSkyBlockEntity sky) sky.setVisualSettings(payload.settings());\n            });\n        }\n\n        public static void handleMutateWhitelist(ModPackets.MutateWhitelistPayload payload, IPayloadContext context) {
             ResourceLocation dimId = payload.dimensionId();
             ModPackets.MutateWhitelistPayload.Action mutation = payload.action();
             String playerName = payload.playerName();
