@@ -194,7 +194,14 @@ public class ParadiseFabricClient implements ClientModInitializer {
 
         FabricClientDimensionNetworking.register();
 
-        ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenDigitalSkyBlockSettingsPayload.ID, (payload, context) ->\n                context.client().execute(() -> Minecraft.getInstance().setScreen(new SkySettingsScreen(\n                        payload.settings(), payload.defaultSettings(),\n                        updated -> ClientPlayNetworking.send(new ModPackets.SetDigitalSkyBlockSettingsPayload(payload.pos(), updated))\n                )))\n        );\n\n        // VisualSettings editing screens
+        ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenDigitalSkyBlockSettingsPayload.ID, (payload, context) ->
+                context.client().execute(() -> Minecraft.getInstance().setScreen(new SkySettingsScreen(
+                        payload.settings(), payload.defaultSettings(),
+                        updated -> ClientPlayNetworking.send(new ModPackets.SetDigitalSkyBlockSettingsPayload(payload.pos(), updated))
+                )))
+        );
+
+        // VisualSettings editing screens
 
         ClientPlayNetworking.registerGlobalReceiver(ModPackets.OpenTintSettingsPayload.ID, (payload, context) ->
                 context.client().execute(() -> Minecraft.getInstance().setScreen(new TintSettingsScreen(
