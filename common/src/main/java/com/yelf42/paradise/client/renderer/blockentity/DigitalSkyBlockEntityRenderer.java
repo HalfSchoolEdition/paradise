@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
