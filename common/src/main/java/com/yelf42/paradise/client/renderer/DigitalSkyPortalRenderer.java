@@ -62,15 +62,24 @@ public final class DigitalSkyPortalRenderer {
 
             activeSettings = settings;
             Matrix4f skyRotation = new Matrix4f().rotation(context.camera.rotation().conjugate(new Quaternionf()));
-            RenderSystem.setShader(GameRenderer::getPositionShader);
-            context.renderer.renderSky(
-                    skyRotation,
-                    context.projectionMatrix,
-                    context.partialTick,
-                    context.camera,
-                    false,
-                    () -> {}
-            );
+            var modelViewStack = RenderSystem.getModelViewStack();
+            modelViewStack.pushMatrix();
+            try {
+                modelViewStack.set(skyRotation);
+                RenderSystem.applyModelViewMatrix();
+                RenderSystem.setShader(GameRenderer::getPositionShader);
+                context.renderer.renderSky(
+                        skyRotation,
+                        context.projectionMatrix,
+                        context.partialTick,
+                        context.camera,
+                        false,
+                        () -> {}
+                );
+            } finally {
+                modelViewStack.popMatrix();
+                RenderSystem.applyModelViewMatrix();
+            }
         } finally {
             activeSettings = null;
             target.unbindWrite();
