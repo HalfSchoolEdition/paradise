@@ -15,6 +15,11 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderBuffers;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Per-frame context and off-screen sky capture used by Digital Sky block faces.
@@ -26,8 +31,10 @@ public final class DigitalSkyPortalRenderer {
     private static FrameContext frameContext;
     private static VisualSettings activeSettings;
     private static TextureTarget target;
+    private static final Map<VisualSettings, TextureTarget> weatherTargets = new HashMap<>();
     private static int targetWidth = -1;
     private static int targetHeight = -1;
+    private static int activeWeatherTexture;
 
     private DigitalSkyPortalRenderer() {}
 
@@ -38,6 +45,11 @@ public final class DigitalSkyPortalRenderer {
 
     public static VisualSettings activeSettings() {
         return activeSettings;
+    }
+
+    /** Weather texture belonging to the most recently captured portal batch. */
+    public static int activeWeatherTexture() {
+        return activeWeatherTexture;
     }
 
     public static int capture(VisualSettings settings) {
@@ -53,6 +65,10 @@ public final class DigitalSkyPortalRenderer {
 
         if (target == null || width != targetWidth || height != targetHeight) {
             if (target != null) target.destroyBuffers();
+            for (TextureTarget weatherTarget : weatherTargets.values()) {
+                weatherTarget.destroyBuffers();
+            }
+            weatherTargets.clear();
             target = new TextureTarget(width, height, true, Minecraft.ON_OSX);
             targetWidth = width;
             targetHeight = height;
@@ -136,7 +152,69 @@ public final class DigitalSkyPortalRenderer {
             mainTarget.bindWrite(true);
         }
 
+        activeWeatherTexture = captureWeather(settings, context, mainTarget, width, height);
         return target.getColorTextureId();
+    }
+
+    /**
+     * Render the preset's rain as world-space geometry against a copy of the
+     * opaque scene depth buffer. The resulting colour texture is composited
+     * only by the portal face, so it cannot leak across the rest of the screen.
+     */
+    private static int captureWeather(VisualSettings settings, FrameContext context,
+                                      RenderTarget mainTarget, int width, int height) {
+        TextureTarget weatherTarget = weatherTargets.get(settings);
+        if (weatherTarget == null) {
+            weatherTarget = new TextureTarget(width, height, true, Minecraft.ON_OSX);
+            weatherTargets.put(settings, weatherTarget);
+        }
+
+        weatherTarget.bindWrite(true);
+        RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
+
+        // Preserve the world depth as it existed before the portal surface is
+        // drawn. Rain behind terrain or other opaque geometry then fails the
+        // ordinary depth test, while rain in the portal's open view survives.
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, mainTarget.frameBufferId);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, weatherTarget.frameBufferId);
+        GL30.glBlitFramebuffer(0, 0, width, height,
+                0, 0, width, height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+
+        weatherTarget.bindWrite(true);
+        try {
+            settings.weatherSettings().ifPresent(weather -> {
+                Minecraft minecraft = Minecraft.getInstance();
+                Vec3 cameraPosition = context.camera.getPosition();
+                var modelViewStack = RenderSystem.getModelViewStack();
+                modelViewStack.pushMatrix();
+                try {
+                    // Weather vertices are transformed from world-relative
+                    // coordinates into camera space explicitly. Keep the
+                    // model-view matrix neutral and retain the world's
+                    // projection matrix.
+                    modelViewStack.identity();
+                    RenderSystem.applyModelViewMatrix();
+                    ParadiseWeatherRenderer.render(
+                            minecraft.gameRenderer.lightTexture(),
+                            minecraft.level,
+                            context.partialTick,
+                            cameraPosition.x, cameraPosition.y, cameraPosition.z,
+                            weather,
+                            context.camera.rotation().conjugate(new Quaternionf())
+                    );
+                } finally {
+                    modelViewStack.popMatrix();
+                    RenderSystem.applyModelViewMatrix();
+                }
+            });
+        } finally {
+            weatherTarget.unbindWrite();
+            mainTarget.bindWrite(true);
+            RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 1.0F);
+        }
+
+        return weatherTarget.getColorTextureId();
     }
 
     private static void restoreWorldFog(Minecraft minecraft, FrameContext context) {
