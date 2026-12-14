@@ -224,16 +224,23 @@ public final class ParadiseWeatherRenderer {
         double cameraDz = cameraZ - sourceZ;
         if (cameraDx * cameraDx + cameraDz * cameraDz > 32.0D * 32.0D) return;
 
-        double cameraDistance = Math.sqrt(cameraDx * cameraDx + cameraDz * cameraDz);
-        double widthX = cameraDistance > 0.001D ? -cameraDz / cameraDistance : 1.0D;
-        double widthZ = cameraDistance > 0.001D ? cameraDx / cameraDistance : 0.0D;
-
         double fallX = settings.fallDirection().x();
         double fallZ = settings.fallDirection().y();
         double uvDriftX = settings.uvDrift().x();
         double uvDriftY = settings.uvDrift().y();
         double topY = source.getY() - 0.01D;
         double time = (double) level.getGameTime() + partialTick;
+
+        // Trace all the way to the bottom of the dimension. The first real
+        // MOTION_BLOCKING surface encountered along the wind-drifted path
+        // determines where this leak ends. In particular, do not use the
+        // heightmap value at the source column: it includes the Digital Sky
+        // block from which this precipitation is supposed to emerge.
+        double verticalSpan = topY - level.getMinBuildHeight();
+        if (verticalSpan <= 0.05D) return;
+
+        double driftX = fallX * verticalSpan;
+        double driftZ = fallZ * verticalSpan;
 
         lightTexture.turnOnLightLayer();
         try {
@@ -251,17 +258,16 @@ public final class ParadiseWeatherRenderer {
                 for (int iz = 0; iz < 3; iz++) {
                     double startX = source.getX() + (ix + 0.5D) / 3.0D;
                     double startZ = source.getZ() + (iz + 0.5D) / 3.0D;
-                    int surfaceY = getSurfaceHeight(level, Mth.floor(startX), Mth.floor(startZ));
-                    if (surfaceY >= topY) continue;
 
-                    double verticalSpan = topY - surfaceY;
-                    if (verticalSpan <= 0.05D) continue;
-
-                    double driftX = fallX * verticalSpan;
-                    double driftZ = fallZ * verticalSpan;
-                    double clip = getEdgeClipFraction(level, startX, startZ, topY,
-                            verticalSpan, driftX, driftZ);
+                    double clip = getLeakEdgeClipFraction(level, startX, startZ,
+                            topY, verticalSpan, driftX, driftZ, source);
                     if (clip <= 0.001D) continue;
+
+                    double relativeX = startX - cameraX;
+                    double relativeZ = startZ - cameraZ;
+                    double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
+                    double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
+                    double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
 
                     int lightY = Mth.floor(topY);
                     LIGHT_POS.set(Mth.floor(startX), lightY, Mth.floor(startZ));
@@ -301,6 +307,83 @@ public final class ParadiseWeatherRenderer {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             lightTexture.turnOffLightLayer();
         }
+    }
+
+    /**
+     * Finds the first motion-blocking surface along a leak trajectory.
+     * The source block itself is deliberately excluded, but blocks in every
+     * other column (including adjacent Digital Sky blocks) remain occluders.
+     */
+    private static double getLeakEdgeClipFraction(ClientLevel level,
+                                                   double startX, double startZ,
+                                                   double topY, double verticalSpan,
+                                                   double driftX, double driftZ,
+                                                   BlockPos source) {
+        double driftLength = Math.sqrt(driftX * driftX + driftZ * driftZ);
+        int intervals = Math.max(1, (int) Math.ceil(driftLength / CLIP_SAMPLE_SPACING));
+
+        if (intersectsLeakSurface(level, startX, startZ, topY,
+                verticalSpan, driftX, driftZ, 0.0D, source)) {
+            return 0.0D;
+        }
+
+        double previousProgress = 0.0D;
+        for (int i = 1; i <= intervals; i++) {
+            double progress = i / (double) intervals;
+            if (intersectsLeakSurface(level, startX, startZ, topY,
+                    verticalSpan, driftX, driftZ, progress, source)) {
+                double low = previousProgress;
+                double high = progress;
+                for (int iteration = 0; iteration < CLIP_REFINEMENT_ITERATIONS; iteration++) {
+                    double middle = (low + high) * 0.5D;
+                    if (intersectsLeakSurface(level, startX, startZ, topY,
+                            verticalSpan, driftX, driftZ, middle, source)) {
+                        high = middle;
+                    } else {
+                        low = middle;
+                    }
+                }
+                return high;
+            }
+            previousProgress = progress;
+        }
+
+        return 1.0D;
+    }
+
+    private static boolean intersectsLeakSurface(ClientLevel level,
+                                                   double startX, double startZ,
+                                                   double topY, double verticalSpan,
+                                                   double driftX, double driftZ,
+                                                   double progress, BlockPos source) {
+        double sampleX = startX + driftX * progress;
+        double sampleZ = startZ + driftZ * progress;
+        double sampleY = topY - verticalSpan * progress;
+        int blockX = Mth.floor(sampleX);
+        int blockZ = Mth.floor(sampleZ);
+
+        int surfaceY = blockX == source.getX() && blockZ == source.getZ()
+                ? getSurfaceHeightBelowSource(level, source)
+                : level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
+
+        return sampleY <= surfaceY;
+    }
+
+    /**
+     * Heightmaps include the source Digital Sky block. Search below it using
+     * the same motion/fluid predicate as MOTION_BLOCKING so the leak can leave
+     * its source column and still stop on the first actual world surface.
+     */
+    private static int getSurfaceHeightBelowSource(ClientLevel level, BlockPos source) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(source.getX(), source.getY() - 1, source.getZ());
+        for (int y = source.getY() - 1; y >= level.getMinBuildHeight(); y--) {
+            cursor.set(source.getX(), y, source.getZ());
+            var state = level.getBlockState(cursor);
+            if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
+                return y + 1;
+            }
+        }
+        return level.getMinBuildHeight();
     }
 
     private static void renderLeakColumn(BufferBuilder builder,
