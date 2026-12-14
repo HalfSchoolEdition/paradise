@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -48,6 +49,22 @@ public class DigitalSkyBlock extends BaseEntityBlock {
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new DigitalSkyBlockEntity(pos, state);
+    }
+
+    @Override
+    public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof DigitalSkyBlockEntity skyBlock)) {
+            return 0;
+        }
+
+        VisualSettings visualSettings = skyBlock.getVisualSettings();
+        if (visualSettings == null) {
+            var dimensionSettings = ParadiseDimensionUtil.getSettings(level);
+            if (dimensionSettings == null) return 0;
+            visualSettings = dimensionSettings.visualSettings();
+        }
+
+        return Math.round(visualSettings.ambientLight() * 15.0F);
     }
 
     @Override
