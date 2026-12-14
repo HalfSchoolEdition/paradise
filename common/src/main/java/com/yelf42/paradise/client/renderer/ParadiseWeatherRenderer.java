@@ -128,14 +128,22 @@ public final class ParadiseWeatherRenderer {
 
                     // Match Paradise's original per-column billboard orientation:
                     // each rain strip faces the camera from its own horizontal position.
-                    double widthX;
-                    double widthZ;
-                    if (distance > 0.001D) {
-                        widthX = relativeZ / distance;
-                        widthZ = -relativeX / distance;
-                    } else {
-                        widthX = 1.0D;
-                        widthZ = 0.0D;
+                    // Build the billboard width perpendicular to the actual
+                    // wind-driven fall vector, not merely in the horizontal plane.
+                    // This keeps the rain sheet facing the camera at different
+                    // elevations instead of appearing edge-on as camera height changes.
+                    double widthBaseX = distance > 0.001D ? relativeZ / distance : 1.0D;
+                    double widthBaseZ = distance > 0.001D ? -relativeX / distance : 0.0D;
+                    double fallLengthSquared = 1.0D + fallX * fallX + fallZ * fallZ;
+                    double widthProjection = widthBaseX * fallX + widthBaseZ * fallZ;
+                    double widthX = widthBaseX - widthProjection * fallX / fallLengthSquared;
+                    double widthY = widthProjection / fallLengthSquared;
+                    double widthZ = widthBaseZ - widthProjection * fallZ / fallLengthSquared;
+                    double widthLength = Math.sqrt(widthX * widthX + widthY * widthY + widthZ * widthZ);
+                    if (widthLength > 0.000001D) {
+                        widthX /= widthLength;
+                        widthY /= widthLength;
+                        widthZ /= widthLength;
                     }
 
                     double topX = columnX - fallX * topY;
@@ -161,13 +169,15 @@ public final class ParadiseWeatherRenderer {
                         double halfWidth = COLUMN_WIDTH * 0.5D;
 
                         double topLeftX = topX - widthX * halfWidth;
+                        double topLeftY = topY - widthY * halfWidth;
                         double topLeftZ = topZ - widthZ * halfWidth;
 
                         double topRightX = topX + widthX * halfWidth;
+                        double topRightY = topY + widthY * halfWidth;
                         double topRightZ = topZ + widthZ * halfWidth;
 
-                        clipLeft = getEdgeClipFraction(level, topLeftX, topLeftZ, topY, verticalSpan, driftX, driftZ);
-                        clipRight = getEdgeClipFraction(level, topRightX, topRightZ, topY, verticalSpan, driftX, driftZ);
+                        clipLeft = getEdgeClipFraction(level, topLeftX, topLeftZ, topLeftY, verticalSpan, driftX, driftZ);
+                        clipRight = getEdgeClipFraction(level, topRightX, topRightZ, topRightY, verticalSpan, driftX, driftZ);
                     }
 
                     if (clipLeft <= 0.001D && clipRight <= 0.001D) {
@@ -178,7 +188,7 @@ public final class ParadiseWeatherRenderer {
                     // test remains responsible for occlusion by nearer world blocks.
                     if (viewRotation != null && projectionMatrix != null
                             && isOutsideFrustum(cameraX, cameraY, cameraZ, topX, topZ, topY,
-                            verticalSpan, driftX, driftZ, widthX, widthZ,
+                            verticalSpan, driftX, driftZ, widthX, widthY, widthZ,
                             clipLeft, clipRight, viewRotation, projectionMatrix)) {
                         continue;
                     }
@@ -208,7 +218,7 @@ public final class ParadiseWeatherRenderer {
                         builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
                     }
 
-                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthZ, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight, viewRotation);
+                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthY, widthZ, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight, viewRotation);
                 }
             }
 
@@ -285,8 +295,19 @@ public final class ParadiseWeatherRenderer {
                 (1.0D - distanceRatio * distanceRatio) * 0.5D + 0.5D) * 255.0D);
         if (alpha <= 0) return;
 
-        double widthX = distance > 0.001D ? relativeZ / distance : 1.0D;
-        double widthZ = distance > 0.001D ? -relativeX / distance : 0.0D;
+        double widthBaseX = distance > 0.001D ? relativeZ / distance : 1.0D;
+        double widthBaseZ = distance > 0.001D ? -relativeX / distance : 0.0D;
+        double fallLengthSquared = 1.0D + fallX * fallX + fallZ * fallZ;
+        double widthProjection = widthBaseX * fallX + widthBaseZ * fallZ;
+        double widthX = widthBaseX - widthProjection * fallX / fallLengthSquared;
+        double widthY = widthProjection / fallLengthSquared;
+        double widthZ = widthBaseZ - widthProjection * fallZ / fallLengthSquared;
+        double widthLength = Math.sqrt(widthX * widthX + widthY * widthY + widthZ * widthZ);
+        if (widthLength > 0.000001D) {
+            widthX /= widthLength;
+            widthY /= widthLength;
+            widthZ /= widthLength;
+        }
 
         double time = (double) level.getGameTime() + partialTick;
         double uInitial = hash01(gridX, gridZ, 0);
@@ -318,7 +339,7 @@ public final class ParadiseWeatherRenderer {
                     VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
             renderColumn(builder, cameraX, cameraY, cameraZ,
                     topX, topZ, topY, verticalSpan, driftX, driftZ,
-                    widthX, widthZ, clip, clip, uOffset, vOffset,
+                    widthX, widthY, widthZ, clip, clip, uOffset, vOffset,
                     alpha, packedLight, null);
             BufferUploader.drawWithShader(builder.buildOrThrow());
         } finally {
@@ -418,16 +439,18 @@ public final class ParadiseWeatherRenderer {
                                             org.joml.Matrix4f projectionMatrix) {
         double halfWidth = COLUMN_WIDTH * 0.5D;
         double leftX = topX - widthX * halfWidth;
+        double leftY = topY - widthY * halfWidth;
         double leftZ = topZ - widthZ * halfWidth;
         double rightX = topX + widthX * halfWidth;
+        double rightY = topY + widthY * halfWidth;
         double rightZ = topZ + widthZ * halfWidth;
 
         double[][] corners = {
-                {leftX - cameraX, topY - cameraY, leftZ - cameraZ},
-                {rightX - cameraX, topY - cameraY, rightZ - cameraZ},
-                {leftX + driftX * clipLeft - cameraX, topY - verticalSpan * clipLeft - cameraY,
+                {leftX - cameraX, leftY - cameraY, leftZ - cameraZ},
+                {rightX - cameraX, rightY - cameraY, rightZ - cameraZ},
+                {leftX + driftX * clipLeft - cameraX, leftY - verticalSpan * clipLeft - cameraY,
                         leftZ + driftZ * clipLeft - cameraZ},
-                {rightX + driftX * clipRight - cameraX, topY - verticalSpan * clipRight - cameraY,
+                {rightX + driftX * clipRight - cameraX, rightY - verticalSpan * clipRight - cameraY,
                         rightZ + driftZ * clipRight - cameraZ}
         };
 
@@ -509,22 +532,24 @@ public final class ParadiseWeatherRenderer {
         return height;
     }
 
-    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthZ, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight, org.joml.Quaternionf viewRotation) {
+    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthY, double widthZ, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight, org.joml.Quaternionf viewRotation) {
         double halfWidth = COLUMN_WIDTH * 0.5D;
 
         double topLeftX = topX - widthX * halfWidth;
+        double topLeftY = topY - widthY * halfWidth;
         double topLeftZ = topZ - widthZ * halfWidth;
 
         double topRightX = topX + widthX * halfWidth;
+        double topRightY = topY + widthY * halfWidth;
         double topRightZ = topZ + widthZ * halfWidth;
 
         double bottomLeftX = topLeftX + driftX * clipLeft;
         double bottomLeftZ = topLeftZ + driftZ * clipLeft;
-        double bottomLeftY = topY - verticalSpan * clipLeft;
+        double bottomLeftY = topLeftY - verticalSpan * clipLeft;
 
         double bottomRightX = topRightX + driftX * clipRight;
         double bottomRightZ = topRightZ + driftZ * clipRight;
-        double bottomRightY = topY - verticalSpan * clipRight;
+        double bottomRightY = topRightY - verticalSpan * clipRight;
 
         double vTop = topY * UV_SCALE + vOffset;
         double vBottomLeft = bottomLeftY * UV_SCALE + vOffset;
