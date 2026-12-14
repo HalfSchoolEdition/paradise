@@ -72,7 +72,13 @@ public final class ParadiseWeatherRenderer {
         lightTexture.turnOnLightLayer();
 
         try {
-            RenderSystem.enableDepthTest();
+            // Normal world precipitation remains depth-tested. Portal captures draw
+            // precipitation over the separately rendered lower-sky horizon.
+            if (viewRotation == null) {
+                RenderSystem.enableDepthTest();
+            } else {
+                RenderSystem.disableDepthTest();
+            }
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.depthMask(false);
@@ -109,16 +115,12 @@ public final class ParadiseWeatherRenderer {
                         continue;
                     }
 
-                    double widthX;
-                    double widthZ;
-
-                    if (distance > 0.001D) {
-                        widthX = relativeZ / distance;
-                        widthZ = -relativeX / distance;
-                    } else {
-                        widthX = 1.0D;
-                        widthZ = 0.0D;
-                    }
+                    // Keep every precipitation column aligned to the same world-space
+                    // axis. A camera-relative radial axis makes the strips rotate as
+                    // the camera moves sideways, producing a visibly tangled pattern.
+                    double fallLength = Math.sqrt(fallX * fallX + fallZ * fallZ);
+                    double widthX = fallLength > 0.001D ? -fallZ / fallLength : 1.0D;
+                    double widthZ = fallLength > 0.001D ? fallX / fallLength : 0.0D;
 
                     double topX = columnX - fallX * topY;
                     double topZ = columnZ - fallZ * topY;
@@ -184,6 +186,7 @@ public final class ParadiseWeatherRenderer {
             }
         } finally {
             RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
             RenderSystem.enableCull();
             RenderSystem.disableBlend();
             RenderSystem.defaultBlendFunc();
