@@ -7,6 +7,9 @@ import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.FogRenderer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderBuffers;
 import org.joml.Matrix4f;
@@ -61,6 +64,19 @@ public final class DigitalSkyPortalRenderer {
             RenderSystem.clear(16640, Minecraft.ON_OSX);
 
             activeSettings = settings;
+            float renderDistance = minecraft.gameRenderer.getRenderDistance();
+            Vec3 cameraPosition = context.camera.getPosition();
+            boolean hasSpecialFog = minecraft.level.effects().isFoggyAt(
+                    Mth.floor(cameraPosition.x), Mth.floor(cameraPosition.z))
+                    || minecraft.gui.getBossOverlay().shouldCreateWorldFog();
+
+            FogRenderer.setupColor(context.camera, context.partialTick, minecraft.level,
+                    minecraft.options.getEffectiveRenderDistance(),
+                    minecraft.gameRenderer.getDarkenWorldAmount(context.partialTick));
+            FogRenderer.levelFogColor();
+            FogRenderer.setupFog(context.camera, FogRenderer.FogMode.FOG_SKY,
+                    renderDistance, hasSpecialFog, context.partialTick);
+
             Matrix4f skyRotation = new Matrix4f().rotation(context.camera.rotation().conjugate(new Quaternionf()));
             var modelViewStack = RenderSystem.getModelViewStack();
             modelViewStack.pushMatrix();
@@ -74,7 +90,8 @@ public final class DigitalSkyPortalRenderer {
                         context.partialTick,
                         context.camera,
                         false,
-                        () -> {}
+                        () -> FogRenderer.setupFog(context.camera, FogRenderer.FogMode.FOG_SKY,
+                                renderDistance, hasSpecialFog, context.partialTick)
                 );
             } finally {
                 modelViewStack.popMatrix();
