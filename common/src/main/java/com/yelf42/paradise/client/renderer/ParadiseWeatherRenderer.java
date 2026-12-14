@@ -6,6 +6,7 @@ import com.yelf42.paradise.dimensions.settings.Vec2f;
 import com.yelf42.paradise.dimensions.settings.WeatherSettings;
 import com.yelf42.paradise.dimensions.settings.WeatherType;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -65,6 +66,16 @@ public final class ParadiseWeatherRenderer {
 
         double driftLength = Math.sqrt(driftX * driftX + driftZ * driftZ);
 
+        // Precipitation strips are vertical billboards: their width axis follows
+        // the camera's horizontal right vector in both the world and portal capture.
+        org.joml.Quaternionf cameraRotation = viewRotation != null
+                ? viewRotation.conjugate(new org.joml.Quaternionf())
+                : Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
+        org.joml.Vector3f cameraRight = cameraRotation.transform(new org.joml.Vector3f(1.0F, 0.0F, 0.0F));
+        double horizontalRightLength = Math.sqrt(cameraRight.x * cameraRight.x + cameraRight.z * cameraRight.z);
+        double billboardWidthX = horizontalRightLength > 0.001D ? cameraRight.x / horizontalRightLength : 1.0D;
+        double billboardWidthZ = horizontalRightLength > 0.001D ? cameraRight.z / horizontalRightLength : 0.0D;
+
         boolean simpleClipping = driftLength <= SIMPLE_CLIPPING_THRESHOLD;
 
         HEIGHT_CACHE.clear();
@@ -115,12 +126,8 @@ public final class ParadiseWeatherRenderer {
                         continue;
                     }
 
-                    // Keep every precipitation column aligned to the same world-space
-                    // axis. A camera-relative radial axis makes the strips rotate as
-                    // the camera moves sideways, producing a visibly tangled pattern.
-                    double fallLength = Math.sqrt(fallX * fallX + fallZ * fallZ);
-                    double widthX = fallLength > 0.001D ? -fallZ / fallLength : 1.0D;
-                    double widthZ = fallLength > 0.001D ? fallX / fallLength : 0.0D;
+                    double widthX = billboardWidthX;
+                    double widthZ = billboardWidthZ;
 
                     double topX = columnX - fallX * topY;
                     double topZ = columnZ - fallZ * topY;
