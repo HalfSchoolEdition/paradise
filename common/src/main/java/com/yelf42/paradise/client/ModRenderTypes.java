@@ -177,12 +177,12 @@ public class ModRenderTypes extends RenderType {
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(RENDERTYPE_DIGITAL_SKY_PORTAL_SHADER)
                 .setTextureState(new EmptyTextureStateShard(() -> {}, () -> {}))
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setTransparencyState(NO_TRANSPARENCY)
                 .setDepthTestState(LEQUAL_DEPTH_TEST)
                 .setCullState(NO_CULL)
                 .setLightmapState(NO_LIGHTMAP)
                 .setOverlayState(NO_OVERLAY)
-                .setWriteMaskState(COLOR_WRITE)
+                .setWriteMaskState(COLOR_DEPTH_WRITE)
                 .createCompositeState(false);
 
         RenderType base = RenderType.create("paradise_digital_sky_portal", DefaultVertexFormat.POSITION,
