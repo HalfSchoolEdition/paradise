@@ -307,10 +307,6 @@ public class LevelRendererMixin {
                     if (!(blockEntity instanceof DigitalSkyBlockEntity skyBlock) || skyBlock.isRemoved()) continue;
 
                     var pos = skyBlock.getBlockPos();
-                    // Do not emit a leak when another block covers the underside.
-                    if (!Block.shouldRenderFace(skyBlock.getBlockState(), level,
-                            pos, Direction.DOWN, pos.below())) continue;
-
                     VisualSettings settings = skyBlock.getVisualSettings();
                     if (settings == null && dimensionSettings != null) {
                         settings = dimensionSettings.visualSettings();
@@ -318,9 +314,14 @@ public class LevelRendererMixin {
                     if (settings == null) continue;
 
                     settings.weatherSettings().ifPresent(weather -> {
-                        // The underside emits the normal downward continuation.
-                        paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
-                                cameraX, cameraY, cameraZ, pos, weather, Direction.DOWN, emittedColumns);
+                        // The underside and side faces are independent openings.
+                        // A covered underside must not suppress precipitation escaping
+                        // through an exposed side.
+                        if (Block.shouldRenderFace(skyBlock.getBlockState(), level,
+                                pos, Direction.DOWN, pos.below())) {
+                            paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
+                                    cameraX, cameraY, cameraZ, pos, weather, Direction.DOWN, emittedColumns);
+                        }
 
                         // Wind-driven precipitation can also escape through the
                         // side it is travelling toward. Keep the other sides closed.
