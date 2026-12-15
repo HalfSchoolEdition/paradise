@@ -107,8 +107,10 @@ public class ModBlocks {
             "digital_sky",
             DigitalSkyBlock::new,
             BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE) // NOTE (HALF): Should this be NONE?
                     .strength(0.1F)
+                    .noTerrainParticles()
+                    .sound(SoundType.WET_GRASS)
                     .isValidSpawn(((blockState, blockGetter, blockPos, entityType) -> false)),
             new Item.Properties().rarity(Rarity.RARE)
     );

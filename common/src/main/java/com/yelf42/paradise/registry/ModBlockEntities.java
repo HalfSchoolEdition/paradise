@@ -29,7 +29,8 @@ public class ModBlockEntities {
     public static BlockEntityType<DigitalIntruderDetectorBlockEntity> DIGITAL_INTRUDER_DETECTOR = register("digital_intruder_detector", DigitalIntruderDetectorBlockEntity::new, ModBlocks.DIGITAL_INTRUDER_DETECTOR);
     public static BlockEntityType<WarningLightBlockEntity> WARNING_LIGHT = register("warning_light", WarningLightBlockEntity::new, ModBlocks.WARNING_LIGHT);
     public static BlockEntityType<DigitalTransitRecordBlockEntity> DIGITAL_TRANSIT_RECORD = register("digital_transit_record", DigitalTransitRecordBlockEntity::new, ModBlocks.DIGITAL_TRANSIT_RECORD);
-
+    public static BlockEntityType<DigitalSkyBlockEntity> DIGITAL_SKY = register("digital_sky", DigitalSkyBlockEntity::new, ModBlocks.DIGITAL_SKY);
+    
 
     public static <T extends BlockEntity> BlockEntityType<T> register(String name, BiFunction<BlockPos, BlockState, T> function, Block block) {
         var blockEntity = Services.PLATFORM.blockEntityType(function, block);

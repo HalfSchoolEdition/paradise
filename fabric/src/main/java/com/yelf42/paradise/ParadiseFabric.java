@@ -1,8 +1,10 @@
 package com.yelf42.paradise;
 
 import com.yelf42.paradise.blocks.DigitalWhitelistControllerBlockEntity;
+import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.dimensions.IntrudersSavedData;
 import com.yelf42.paradise.dimensions.WhitelistsSavedData;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.entities.DigitalFish;
 import com.yelf42.paradise.network.FabricDimensionNetworking;
 import com.yelf42.paradise.registry.*;
@@ -17,12 +19,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
@@ -84,6 +88,8 @@ public class ParadiseFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenFogSettingsPayload.ID, ModPackets.OpenFogSettingsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenSkySettingsPayload.ID, ModPackets.OpenSkySettingsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(ModPackets.OpenWeatherSettingsPayload.ID, ModPackets.OpenWeatherSettingsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(ModPackets.OpenDigitalSkyBlockSettingsPayload.ID, ModPackets.OpenDigitalSkyBlockSettingsPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(ModPackets.SetDigitalSkyBlockSettingsPayload.ID, ModPackets.SetDigitalSkyBlockSettingsPayload.CODEC);
 
         registerC2SPackets();
 

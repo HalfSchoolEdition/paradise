@@ -3,6 +3,19 @@ package com.yelf42.paradise.registry;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.registry.ModPackets.CloseWhitelistPayload;
+import com.yelf42.paradise.registry.ModPackets.MutateWhitelistPayload;
+import com.yelf42.paradise.registry.ModPackets.OpenFogSettingsPayload;
+import com.yelf42.paradise.registry.ModPackets.OpenSkySettingsPayload;
+import com.yelf42.paradise.registry.ModPackets.OpenTintSettingsPayload;
+import com.yelf42.paradise.registry.ModPackets.OpenTransitLogPayload;
+import com.yelf42.paradise.registry.ModPackets.OpenWeatherSettingsPayload;
+import com.yelf42.paradise.registry.ModPackets.OpenWhitelistPayload;
+import com.yelf42.paradise.registry.ModPackets.RemoveParadiseDimensionPayload;
+import com.yelf42.paradise.registry.ModPackets.SetDimensionVisualSettingsPayload;
+import com.yelf42.paradise.registry.ModPackets.SyncParadiseDimensionsPayload;
+import com.yelf42.paradise.registry.ModPackets.UpdateParadiseDimensionPayload;
+
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -272,4 +285,30 @@ public class ModPackets {
         }
     }
 
+    // Server -> Client: open settings for one Digital Sky block.
+    public static final ResourceLocation OPEN_DIGITAL_SKY_BLOCK_SETTINGS_PACKET = Paradise.identifier("open_digital_sky_block_settings");
+    public record OpenDigitalSkyBlockSettingsPayload(BlockPos pos, VisualSettings settings, VisualSettings defaultSettings) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<OpenDigitalSkyBlockSettingsPayload> ID = new CustomPacketPayload.Type<>(OPEN_DIGITAL_SKY_BLOCK_SETTINGS_PACKET);
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenDigitalSkyBlockSettingsPayload> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, OpenDigitalSkyBlockSettingsPayload::pos,
+                VisualSettings.STREAM_CODEC, OpenDigitalSkyBlockSettingsPayload::settings,
+                VisualSettings.STREAM_CODEC, OpenDigitalSkyBlockSettingsPayload::defaultSettings,
+                OpenDigitalSkyBlockSettingsPayload::new
+        );
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    // Client -> Server: save settings to one Digital Sky block.
+    public static final ResourceLocation SET_DIGITAL_SKY_BLOCK_SETTINGS_PACKET = Paradise.identifier("set_digital_sky_block_settings");
+    public record SetDigitalSkyBlockSettingsPayload(BlockPos pos, VisualSettings settings) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<SetDigitalSkyBlockSettingsPayload> ID = new CustomPacketPayload.Type<>(SET_DIGITAL_SKY_BLOCK_SETTINGS_PACKET);
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetDigitalSkyBlockSettingsPayload> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, SetDigitalSkyBlockSettingsPayload::pos,
+                VisualSettings.STREAM_CODEC, SetDigitalSkyBlockSettingsPayload::settings,
+                SetDigitalSkyBlockSettingsPayload::new
+        );
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
 }

@@ -1,23 +1,56 @@
 package com.yelf42.paradise.mixin;
 
+import java.util.ArrayList;port java.util.Set;
+
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
-import com.yelf42.paradise.dimensions.settings.*;
+import com.yelf42.paradise.client.renderer.SkyRenderContext;
+import com.yelf42.paradise.dimensions.settings.Color4f;
+import com.yelf42.paradise.dimensions.settings.FogSettings;
+import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
+import com.yelf42.paradise.dimensions.settings.Vec2f;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.dimensions.settings.WeatherSettings;
 import com.yelf42.paradise.registry.ModItems;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
+
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
@@ -28,25 +61,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.border.WorldBorder;
-import net.minecraft.world.level.material.FogType;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import org.joml.*;
-import org.lwjgl.opengl.GL11;
-import org.spongepowered.asm.mixin.Final;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.lang.Math;
-import java.util.ArrayList;
-import java.util.List;
-
-@Mixin(LevelRenderer.class)
-public class LevelRendererMixin {
+import net.minecraft.worlass LevelRendererMixin {
 
     @Shadow
     private ClientLevel level;
@@ -84,6 +99,18 @@ public class LevelRendererMixin {
             if (gameTime3 != null) gameTime3.set(time);
         }
 
+        if (ModRenderTypes.digitalSkyShader != null) {
+            Uniform gameTime3 = ModRenderTypes.digitalSkyShader.getUniform("GameTime");
+            if (gameTime3 != null) gameTime3.set(time);
+        }
+
+        LevelRenderer levelRenderer = (LevelRenderer) (Object) this;
+        DigitalSkyRenderer.beginFrame(levelRenderer, camera, deltaTracker.getGameTimeDeltaPartialTick(false), projectionMatrix);
+    }
+
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void paradise$flushDigitalSkyPortals(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+        DigitalSkyRenderer.endFrame(this.renderBuffers);
     }
 
     @Unique
@@ -248,21 +275,74 @@ public class LevelRendererMixin {
 
     @Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true)
     private void paradise$renderWeather(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, CallbackInfo ci) {
-        if (level == null) {
-            return;
-        }
+        if (level == null) return;
 
-        ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
-
-        if (dimensionSettings == null) {
-            return;
-        }
+        paradise$renderSkyBlockRainContinuations(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
+        VisualSettings visualSettings = SkyRenderContext.getVisualSettings(level);
+        if (visualSettings == null) return;
 
         ci.cancel();
 
-        dimensionSettings.visualSettings().weatherSettings().ifPresent(weather ->
+        visualSettings.weatherSettings().ifPresent(weather ->
                 ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
         );
+    }
+
+    @Unique
+    private void paradise$renderSkyBlockRainContinuations(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, ParadiseDimensionSettings dimensionSettings) {
+        // Set<Long> emittedColumns = new HashSet<>();
+        // int minChunkX = Mth.floor((cameraX - 32.0D) / 16.0D);
+        // int maxChunkX = Mth.floor((cameraX + 32.0D) / 16.0D);
+        // int minChunkZ = Mth.floor((cameraZ - 32.0D) / 16.0D);
+        // int maxChunkZ = Mth.floor((cameraZ + 32.0D) / 16.0D);
+
+        // for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+        //     for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+        //         LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
+        //         if (chunk == null) continue;
+
+        //         for (var blockEntity : chunk.getBlockEntities().values()) {
+        //             if (!(blockEntity instanceof DigitalSkyBlockEntity skyBlock) || skyBlock.isRemoved()) continue;
+
+        //             var pos = skyBlock.getBlockPos();
+                    VisualSettings visualSettings = SkyRenderContext.getVisualSettings(level);
+                    if (visualSettings == null) continue;
+
+        //             visualSettings.weatherSettings().ifPresent(weather -> {
+        //                 // The underside and side faces are independent openings.
+        //                 // A covered underside must not suppress precipitation escaping
+        //                 // through an exposed side.
+        //                 if (Block.shouldRenderFace(skyBlock.getBlockState(), level,
+        //                         pos, Direction.DOWN, pos.below())) {
+        //                     paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
+        //                             cameraX, cameraY, cameraZ, pos, weather, Direction.DOWN, emittedColumns);
+        //                 }
+
+        //                 // Wind-driven precipitation can also escape through the
+        //                 // side it is travelling toward. Keep the other sides closed.
+        //                 Vec2f fall = weather.fallDirection();
+        //                 for (Direction face : new Direction[]{Direction.NORTH, Direction.SOUTH,
+        //                         Direction.WEST, Direction.EAST}) {
+        //                     double outward = fall.x() * face.getStepX() + fall.y() * face.getStepZ();
+        //                     if (outward <= 0.001D) continue;
+        //                     if (!Block.shouldRenderFace(skyBlock.getBlockState(), level,
+        //                             pos, face, pos.relative(face))) continue;
+        //                     paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
+        //                             cameraX, cameraY, cameraZ, pos, weather, face, emittedColumns);
+        //                 }
+        //             });
+        //         }
+        //     }
+        // }
+    }
+
+    @Unique
+    private void paradise$emitSkyBlockWeatherFace(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, net.minecraft.core.BlockPos pos, WeatherSettings weather, Direction face, Set<Long> emittedColumns) {
+        // long columnKey = ParadiseWeatherRenderer.getSkyBlockColumnKey(pos, weather, face);
+        // if (emittedColumns.add(columnKey)) {
+        //     ParadiseWeatherRenderer.renderSkyBlockContinuation(lightTexture, level, partialTick,
+        //             cameraX, cameraY, cameraZ, pos, weather, face);
+        // }
     }
 
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
