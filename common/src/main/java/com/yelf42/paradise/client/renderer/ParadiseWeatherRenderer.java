@@ -267,17 +267,23 @@ public final class ParadiseWeatherRenderer {
      * Digital Sky underside. The grid cell is derived from the block's
      * intersection with the same wind-shifted rain lattice used by render().
      */
-    public static long getSkyBlockColumnKey(BlockPos source, WeatherSettings settings) {
+    public static long getSkyBlockColumnKey(BlockPos source, WeatherSettings settings, net.minecraft.core.Direction face) {
         double fallX = settings.fallDirection().x();
         double fallZ = settings.fallDirection().y();
         int gridX = Mth.floor(source.getX() + fallX * source.getY() + 0.5D);
         int gridZ = Mth.floor(source.getZ() + fallZ * source.getY() + 0.5D);
-        return BlockPos.asLong(gridX, 0, gridZ);
+        long positionKey = BlockPos.asLong(gridX, source.getY(), gridZ);
+        long faceAndSettings = ((long) face.ordinal() << 32) ^ settings.hashCode();
+        long key = positionKey ^ faceAndSettings;
+        key = (key ^ (key >>> 30)) * 0xbf58476d1ce4e5b9L;
+        key = (key ^ (key >>> 27)) * 0x94d049bb133111ebL;
+        return key ^ (key >>> 31);
     }
 
     public static void renderSkyBlockContinuation(LightTexture lightTexture, ClientLevel level, float partialTick,
                                                    double cameraX, double cameraY, double cameraZ,
-                                                   BlockPos source, WeatherSettings settings) {
+                                                   BlockPos source, WeatherSettings settings,
+                                                   net.minecraft.core.Direction face) {
         if (settings.type().getTexture() == null) return;
 
         double fallX = settings.fallDirection().x();
@@ -288,9 +294,11 @@ public final class ParadiseWeatherRenderer {
         // This is the same rain lattice cell used by the portal capture. Do not
         // anchor a new strip at the block center: that was the source of the
         // overlapping, independently phased columns.
-        double columnX = gridX + 0.5D;
-        double columnZ = gridZ + 0.5D;
-        double sourceTopY = source.getY() - 0.001D;
+        double columnX = gridX + 0.5D + face.getStepX() * 0.5D;
+        double columnZ = gridZ + 0.5D + face.getStepZ() * 0.5D;
+        double sourceTopY = face == net.minecraft.core.Direction.DOWN
+                ? source.getY() - 0.001D
+                : source.getY() + 0.5D;
         double bottomY = cameraY - RENDER_RADIUS;
         // Clip the source column to the camera's vertical weather volume.
         // If the camera moves far below the block, retain the segment around
