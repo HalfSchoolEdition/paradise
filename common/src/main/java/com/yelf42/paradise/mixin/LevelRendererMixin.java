@@ -318,14 +318,38 @@ public class LevelRendererMixin {
                     if (settings == null) continue;
 
                     settings.weatherSettings().ifPresent(weather -> {
-                        long columnKey = ParadiseWeatherRenderer.getSkyBlockColumnKey(pos, weather);
-                        if (emittedColumns.add(columnKey)) {
-                            ParadiseWeatherRenderer.renderSkyBlockContinuation(lightTexture, level, partialTick,
-                                    cameraX, cameraY, cameraZ, pos, weather);
+                        // The underside emits the normal downward continuation.
+                        paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
+                                cameraX, cameraY, cameraZ, pos, weather, Direction.DOWN, emittedColumns);
+
+                        // Wind-driven precipitation can also escape through the
+                        // side it is travelling toward. Keep the other sides closed.
+                        Vec2f fall = weather.fallDirection();
+                        for (Direction face : new Direction[]{Direction.NORTH, Direction.SOUTH,
+                                Direction.WEST, Direction.EAST}) {
+                            double outward = fall.x() * face.getStepX() + fall.y() * face.getStepZ();
+                            if (outward <= 0.001D) continue;
+                            if (!Block.shouldRenderFace(skyBlock.getBlockState(), level,
+                                    pos, face, pos.relative(face))) continue;
+                            paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
+                                    cameraX, cameraY, cameraZ, pos, weather, face, emittedColumns);
                         }
                     });
                 }
             }
+        }
+    }
+
+    @Unique
+    private void paradise$emitSkyBlockWeatherFace(LightTexture lightTexture, float partialTick,
+                                                   double cameraX, double cameraY, double cameraZ,
+                                                   net.minecraft.core.BlockPos pos,
+                                                   WeatherSettings weather, Direction face,
+                                                   Set<Long> emittedColumns) {
+        long columnKey = ParadiseWeatherRenderer.getSkyBlockColumnKey(pos, weather, face);
+        if (emittedColumns.add(columnKey)) {
+            ParadiseWeatherRenderer.renderSkyBlockContinuation(lightTexture, level, partialTick,
+                    cameraX, cameraY, cameraZ, pos, weather, face);
         }
     }
 
