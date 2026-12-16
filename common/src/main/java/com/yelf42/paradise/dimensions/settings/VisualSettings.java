@@ -63,4 +63,35 @@ public record VisualSettings(
                             TintSettings.STREAM_CODEC.decode(buf)
                     )
             );
+    
+    // Key records used for hashing duplicate render data accross different visualsettings for the skyblock
+    
+    public SkyRenderKey skyRenderKey() {
+        return new SkyRenderKey(skySettings, fogSettings, tintSettings);
+    }
+
+    public WeatherRenderKey weatherRenderKey() {
+        return new WeatherRenderKey(weatherSettings);
+    }
+
+    public RenderTypeKey renderTypeKey() {
+        return new RenderTypeKey(skyRenderKey(), weatherRenderKey());
+    }
+
+    // Key record definitions
+
+    public record SkyRenderKey(
+            SkySettings sky,
+            Optional<FogSettings> fog,
+            TintSettings tints
+    ) {}
+
+    public record WeatherRenderKey(
+            Optional<WeatherSettings> weather
+    ) {}
+
+    public record RenderTypeKey(
+            SkyRenderKey skyKey,
+            WeatherRenderKey weatherKey
+    ) {}
 }
