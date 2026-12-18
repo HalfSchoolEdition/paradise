@@ -1,12 +1,11 @@
 {
-  "vertex": "paradise:digital_sky_projection",
-  "fragment": "paradise:digital_sky_projection",
+  "vertex": "paradise:digital_projection",
+  "fragment": "paradise:digital_projection_sky",
   "attributes": [
     "Position"
   ],
   "samplers": [
-    { "name": "Sampler0" },
-    { "name": "Sampler1" }
+    { "name": "Sampler0" }
   ],
   "uniforms": [
     { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },

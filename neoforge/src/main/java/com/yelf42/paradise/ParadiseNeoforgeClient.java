@@ -141,7 +141,9 @@ public class ParadiseNeoforgeClient {
 
             event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("pixelize"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setPixelizeShader);
         
-            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_sky_projection"), DefaultVertexFormat.POSITION), ModRenderTypes::setDigitalSkyProjectionShader);
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_projection_sky"), DefaultVertexFormat.POSITION), ModRenderTypes::setDigitalProjectionSkyShader);
+
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_projection_weather"), DefaultVertexFormat.POSITION), ModRenderTypes::setDigitalProjectionWeatherShader);
         } catch (IOException e) {
             throw new RuntimeException("Failed to register Paradise shaders", e);
         }

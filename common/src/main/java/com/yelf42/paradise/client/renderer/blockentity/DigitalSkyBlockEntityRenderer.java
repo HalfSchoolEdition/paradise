@@ -73,7 +73,8 @@ public final class DigitalSkyBlockEntityRenderer implements BlockEntityRenderer<
         VisualSettings visualSettings = ParadiseSkyRenderContext.getVisualSettings(level, skyBlock);
         if (visualSettings == null) return;
 
-        VertexConsumer buffer = multiBufferSource.getBuffer(ModRenderTypes.digitalSkyPortal(visualSettings));
+        VertexConsumer skyBuffer = multiBufferSource.getBuffer(ModRenderTypes.getDigitalProjectionSky(visualSettings));
+        VertexConsumer weatherBuffer = multiBufferSource.getBuffer(ModRenderTypes.getDigitalProjectionWeather(visualSettings));
         Matrix4f pose = poseStack.last().pose();
 
         BlockState blockState = skyBlock.getBlockState();
@@ -81,7 +82,8 @@ public final class DigitalSkyBlockEntityRenderer implements BlockEntityRenderer<
         
         for (Direction direction : Direction.values()) {
             if (Block.shouldRenderFace(blockState, level, blockPos, direction, blockPos.relative(direction))) {
-                renderFace(buffer, pose, direction);
+                renderFace(skyBuffer, pose, direction);
+                renderFace(weatherBuffer, pose, direction);
             }
         }
     }

@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 
 public class ModRenderTypes extends RenderType {
 
@@ -22,6 +23,24 @@ public class ModRenderTypes extends RenderType {
         super(s, v, m, i, b, b2, r, r2);
         throw new IllegalStateException("This class is not meant to be constructed!");
     }
+
+    private static final TransparencyStateShard PREMULTIPLIED_ALPHA =
+            new TransparencyStateShard(
+                    "premultiplied_alpha",
+                    () -> {
+                        RenderSystem.enableBlend();
+                        RenderSystem.blendFuncSeparate(
+                                GL11.GL_ONE,
+                                GL11.GL_ONE_MINUS_SRC_ALPHA,
+                                GL11.GL_ONE,
+                                GL11.GL_ONE_MINUS_SRC_ALPHA
+                        );
+                    },
+                    () -> {
+                        RenderSystem.disableBlend();
+                        RenderSystem.defaultBlendFunc();
+                    }
+            );
 
     public static void setHologramShader(ShaderInstance shader) {
         hologramShader = shader;
@@ -223,5 +242,103 @@ public class ModRenderTypes extends RenderType {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
         }
+    }
+
+    public static ShaderInstance digitalProjectionSkyShader;
+    public static ShaderInstance digitalProjectionWeatherShader;
+
+    public static void setDigitalProjectionSkyShader(ShaderInstance shader) {
+        digitalProjectionSkyShader = shader;
+    }
+    public static void setDigitalProjectionWeatherShader(ShaderInstance shader) {
+        digitalProjectionWeatherShader = shader;
+    }
+
+    private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER = new ShaderStateShard(() -> digitalProjectionSkyShader);
+    private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER = new ShaderStateShard(() -> digitalProjectionWeatherShader);
+
+    private static RenderType createDigitalProjection(
+            String name,
+            ShaderStateShard shader,
+            IntSupplier capture,
+            TransparencyStateShard transparency,
+            WriteMaskStateShard writeMask
+    ) {
+        try {
+            RenderType.CompositeState state = RenderType.CompositeState.builder()
+                    .setShaderState(shader)
+                    .setTextureState(new EmptyTextureStateShard(() -> {}, () -> {}))
+                    .setTransparencyState(transparency)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setCullState(NO_CULL)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .setOverlayState(NO_OVERLAY)
+                    .setWriteMaskState(writeMask)
+                    .createCompositeState(false);
+
+            RenderType base = RenderType.create(name, DefaultVertexFormat.POSITION,
+                    VertexFormat.Mode.QUADS, 256, false, false, state);
+
+            return new RenderType(name, DefaultVertexFormat.POSITION,
+                    VertexFormat.Mode.QUADS, 256, false, false,
+                    () -> {
+                        int texture = capture.getAsInt();
+
+                        base.setupRenderState();
+
+                        if (texture != 0) {
+                            RenderSystem.setShaderTexture(0, texture);
+                        }
+                    },
+                    base::clearRenderState
+            ) {};
+
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to create digital projection render type: " + name, e);
+        }
+    }
+
+    private static RenderType createDigitalSkyProjection(VisualSettings visualSettings) {
+        return createDigitalProjection("paradise_digital_sky_projection", RENDERTYPE_DIGITAL_SKY_PROJECTION_SHADER, () -> DigitalSkyRenderer.captureSky(visualSettings), NO_TRANSPARENCY, COLOR_DEPTH_WRITE);
+    }
+
+    private static RenderType createDigitalWeatherProjection(VisualSettings visualSettings) {
+        return createDigitalProjection("paradise_digital_weather_projection", RENDERTYPE_DIGITAL_WEATHER_PROJECTION_SHADER, () -> DigitalSkyRenderer.captureWeather(visualSettings), PREMULTIPLIED_ALPHA, COLOR_WRITE);
+    }
+
+    // Simple time based cache that removes render types that are unused for too long
+    private static final TimedCache<VisualSettings.SkyRenderKey, RenderType> DIGITAL_PROJECTION_SKY_TYPES = new TimedCache<>(TimeUnit.MINUTES.toNanos(5), TimeUnit.SECONDS.toNanos(30), System::nanoTime);
+    private static final TimedCache<VisualSettings.WeatherRenderKey, RenderType> DIGITAL_PROJECTION_WEATHER_TYPES = new TimedCache<>(TimeUnit.MINUTES.toNanos(5), TimeUnit.SECONDS.toNanos(30), System::nanoTime);
+
+    // Render types used in the current frame
+    private static final Set<RenderType> DIGITAL_PROJECTION_SKY_USED = new LinkedHashSet<>();
+    private static final Set<RenderType> DIGITAL_PROJECTION_WEATHER_USED = new LinkedHashSet<>();
+
+    public static RenderType getDigitalProjectionSky(VisualSettings visualSettings) {
+        SkyRenderKey renderKey = visualSettings.skyRenderKey();
+        RenderType renderType = DIGITAL_PROJECTION_SKY_TYPES.getCache().computeIfAbsent(renderKey, key -> createDigitalSkyProjection(visualSettings));
+        DIGITAL_PROJECTION_SKY_USED.add(renderType);
+        DIGITAL_PROJECTION_SKY_TYPES.update(renderKey);
+        return renderType;
+    }
+    public static RenderType getDigitalProjectionWeather(VisualSettings visualSettings) {
+        WeatherRenderKey renderKey = visualSettings.weatherRenderKey();
+        RenderType renderType = DIGITAL_PROJECTION_WEATHER_TYPES.getCache().computeIfAbsent(renderKey, key -> createDigitalWeatherProjection(visualSettings));
+        DIGITAL_PROJECTION_WEATHER_USED.add(renderType);
+        DIGITAL_PROJECTION_WEATHER_TYPES.update(renderKey);
+        return renderType;
+    }
+
+    public static List<RenderType> consumeDigitalProjectionSky() {
+        List<RenderType> used = List.copyOf(DIGITAL_PROJECTION_SKY_USED);
+        DIGITAL_PROJECTION_SKY_TYPES.cleanup();
+        DIGITAL_PROJECTION_SKY_USED.clear();
+        return used;
+    }
+    public static List<RenderType> consumeDigitalProjectionWeather() {
+        List<RenderType> used = List.copyOf(DIGITAL_PROJECTION_WEATHER_USED);
+        DIGITAL_PROJECTION_WEATHER_TYPES.cleanup();
+        DIGITAL_PROJECTION_WEATHER_USED.clear();
+        return used;
     }
 }

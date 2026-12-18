@@ -107,7 +107,7 @@ public class ModBlocks {
             "digital_sky",
             DigitalSkyBlock::new,
             BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.COLOR_LIGHT_BLUE) // NOTE (HALF): Should this be NONE?
+                    .mapColor(MapColor.NONE)
                     .strength(0.1F)
                     .noTerrainParticles()
                     .sound(SoundType.WET_GRASS)

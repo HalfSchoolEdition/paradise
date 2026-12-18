@@ -3,7 +3,6 @@ package com.yelf42.paradise.client.renderer;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
 import com.yelf42.paradise.dimensions.settings.*;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -14,6 +13,7 @@ import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.lwjgl.opengl.GL11;
 
 import java.util.Optional;
 import java.util.function.Function;
@@ -194,6 +194,89 @@ public class ParadiseSkyRenderer {
         }
 
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    public static void renderHorizon(PoseStack poseStack, VisualSettings visualSettings, ClientLevel level, float groundY, float partialTick, Matrix4f projectionMatrix, VertexBuffer starBuffer) {
+        SkySettings skySettings = visualSettings.skySettings();
+        Vec2f scrollDirection = skySettings.scrollDirection();
+        SkyType skyType = skySettings.skyType();
+
+        Optional<FogSettings> fogSettings = visualSettings.fogSettings();
+        Color4f skyColor = fogSettings.map(FogSettings::color).orElse(skySettings.skyColor());
+
+        try {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableCull();
+
+            renderSolidQuad(
+                    poseStack,
+                    groundY + 0.98F,
+                    skyColor,
+                    skyColor.darken(),
+                    fogSettings
+            );
+
+            if (skyType == SkyType.FISH) {
+                float rotation = Vec2f.getYRotation(scrollDirection);
+                poseStack.mulPose(new Quaternionf().rotateY(rotation));
+
+                float cos = Mth.cos(rotation);
+                float sin = Mth.sin(rotation);
+
+                scrollDirection = new Vec2f(
+                        scrollDirection.x() * cos - scrollDirection.y() * sin,
+                        scrollDirection.x() * sin + scrollDirection.y() * cos
+                );
+            }
+
+            if (skyType.getTexture() != null) {
+                RenderSystem.disableDepthTest();
+
+                renderFadingTexture(
+                        poseStack,
+                        partialTick,
+                        level,
+                        groundY,
+                        true,
+                        0.7F,
+                        skyType.getTexture(),
+                        scrollDirection,
+                        fogSettings.isPresent()
+                );
+            } else if (skyType == SkyType.STARRY) {
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthMask(false);
+                RenderSystem.depthFunc(GL11.GL_GEQUAL);
+                RenderSystem.setShaderColor(0.8F, 0.8F, 0.8F, 0.8F);
+
+                RenderSystem.enablePolygonOffset();
+                RenderSystem.polygonOffset(1.0F, 1_000_000.0F);
+
+                starBuffer.bind();
+                starBuffer.drawWithShader(
+                        new Matrix4f(poseStack.last().pose()).negateY(),
+                        projectionMatrix,
+                        GameRenderer.getPositionShader()
+                );
+
+                VertexBuffer.unbind();
+            }
+
+        } finally {
+            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+
+            RenderSystem.disablePolygonOffset();
+            RenderSystem.polygonOffset(0F, 0F);
+
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
+
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+            RenderSystem.defaultBlendFunc();
+        }
     }
 
     public static void renderSolidQuad(PoseStack poseStack, float y, Color4f skyColor, Color4f groundColor, Optional<FogSettings> fogSettings) {

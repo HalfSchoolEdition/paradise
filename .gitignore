@@ -23,5 +23,5 @@ eclipse
 run
 runs
 /.idea/
-.vscode/settings.json
-.vscode/launch.json
+.vscode/*
+neoforge/.eclipse/*
