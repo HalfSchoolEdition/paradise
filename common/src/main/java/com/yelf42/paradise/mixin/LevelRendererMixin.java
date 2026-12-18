@@ -1,23 +1,58 @@
 package com.yelf42.paradise.mixin;
 
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector4f;
+import org.lwjgl.opengl.GL11;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.ModRenderTypes;
+import com.yelf42.paradise.client.renderer.DigitalSkyRenderer;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
+import com.yelf42.paradise.client.renderer.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
-import com.yelf42.paradise.dimensions.settings.*;
+import com.yelf42.paradise.dimensions.settings.FogSettings;
+import com.yelf42.paradise.dimensions.settings.Vec2f;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.dimensions.settings.SkyType;
 import com.yelf42.paradise.registry.ModItems;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
+
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
@@ -31,19 +66,6 @@ import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.*;
-import org.lwjgl.opengl.GL11;
-import org.spongepowered.asm.mixin.Final;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.lang.Math;
-import java.util.ArrayList;
-import java.util.List;
 
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
@@ -83,7 +105,22 @@ public class LevelRendererMixin {
             Uniform gameTime3 = ModRenderTypes.watcherShader.getUniform("GameTime");
             if (gameTime3 != null) gameTime3.set(time);
         }
+    }
 
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void paradise$beginDigitalSkyFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+        LevelRenderer levelRenderer = (LevelRenderer) (Object) this;
+        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
+
+        if (ModRenderTypes.digitalProjectionSkyShader != null && ModRenderTypes.digitalProjectionWeatherShader != null) {
+            DigitalSkyRenderer.beginFrame(levelRenderer, camera, partialTick, projectionMatrix, this.starBuffer);
+        }
+    }
+
+    // TODO (HALF): Need to make sure these flush in the right order despite being dynamically created and destroyed :/
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
+    private void paradise$endDigitalSkyFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+        DigitalSkyRenderer.endFrame(this.renderBuffers);
     }
 
     @Unique
@@ -248,26 +285,83 @@ public class LevelRendererMixin {
 
     @Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true)
     private void paradise$renderWeather(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, CallbackInfo ci) {
-        if (level == null) {
-            return;
-        }
+        if (level == null) return;
 
-        ParadiseDimensionSettings dimensionSettings = ParadiseDimensionUtil.getSettings(level);
+        VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level);
+        if (visualSettings == null) return;
 
-        if (dimensionSettings == null) {
-            return;
-        }
+        // TODO (HALF): FIx this up
+        //paradise$renderSkyBlockRainContinuations(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
 
         ci.cancel();
 
-        dimensionSettings.visualSettings().weatherSettings().ifPresent(weather ->
+        visualSettings.weatherSettings().ifPresent(weather ->
                 ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
         );
     }
 
+    // @Unique
+    // private void paradise$renderSkyBlockRainContinuations(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, VisualSettings visualSettings) {
+    //     Set<Long> emittedColumns = new HashSet<>();
+    //     int minChunkX = Mth.floor((cameraX - 32.0D) / 16.0D);
+    //     int maxChunkX = Mth.floor((cameraX + 32.0D) / 16.0D);
+    //     int minChunkZ = Mth.floor((cameraZ - 32.0D) / 16.0D);
+    //     int maxChunkZ = Mth.floor((cameraZ + 32.0D) / 16.0D);
+
+    //     for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+    //         for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+    //             LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
+    //             if (chunk == null) continue;
+
+    //             for (var blockEntity : chunk.getBlockEntities().values()) {
+    //                 if (!(blockEntity instanceof DigitalSkyBlockEntity skyBlock) || skyBlock.isRemoved()) continue;
+
+    //                 var pos = skyBlock.getBlockPos();
+
+    //                 visualSettings.weatherSettings().ifPresent(weather -> {
+    //                     // The underside and side faces are independent openings.
+    //                     // A covered underside must not suppress precipitation escaping
+    //                     // through an exposed side.
+    //                     if (Block.shouldRenderFace(skyBlock.getBlockState(), level,
+    //                             pos, Direction.DOWN, pos.below())) {
+    //                         paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
+    //                                 cameraX, cameraY, cameraZ, pos, weather, Direction.DOWN, emittedColumns);
+    //                     }
+
+    //                     // Wind-driven precipitation can also escape through the
+    //                     // side it is travelling toward. Keep the other sides closed.
+    //                     Vec2f fall = weather.fallDirection();
+    //                     for (Direction face : new Direction[]{Direction.NORTH, Direction.SOUTH,
+    //                             Direction.WEST, Direction.EAST}) {
+    //                         double outward = fall.x() * face.getStepX() + fall.y() * face.getStepZ();
+    //                         if (outward <= 0.001D) continue;
+    //                         if (!Block.shouldRenderFace(skyBlock.getBlockState(), level,
+    //                                 pos, face, pos.relative(face))) continue;
+    //                         paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
+    //                                 cameraX, cameraY, cameraZ, pos, weather, face, emittedColumns);
+    //                     }
+    //                 });
+    //             }
+    //         }
+    //     }
+    // }
+
+    // @Unique
+    // private void paradise$emitSkyBlockWeatherFace(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, net.minecraft.core.BlockPos pos, WeatherSettings weather, Direction face, Set<Long> emittedColumns) {
+    //     long columnKey = ParadiseWeatherRenderer.getSkyBlockColumnKey(pos, weather, face);
+    //     if (emittedColumns.add(columnKey)) {
+    //         ParadiseWeatherRenderer.renderSkyBlockContinuation(lightTexture, level, partialTick,
+    //                 cameraX, cameraY, cameraZ, pos, weather, face);
+    //     }
+    // }
+
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
     private void onRenderSky(Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, Camera camera, boolean isFoggy, Runnable skyFogSetup, CallbackInfo ci) {
         if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
+
+        VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level);
+        if (visualSettings == null) return;
+
         skyFogSetup.run();
         ci.cancel();
 
@@ -277,11 +371,9 @@ public class LevelRendererMixin {
         PoseStack poseStack = new PoseStack();
         poseStack.mulPose(camera.rotation().conjugate(new Quaternionf()));
 
-        VisualSettings settings = ParadiseDimensionUtil.getSettings(level).visualSettings();
-
-        var backgroundColor = settings.fogSettings()
+        var backgroundColor = visualSettings.fogSettings()
                 .map(FogSettings::color)
-                .orElse(settings.skySettings().skyColor());
+                .orElse(visualSettings.skySettings().skyColor());
 
         RenderSystem.clearColor(
                 backgroundColor.r(),
@@ -291,8 +383,8 @@ public class LevelRendererMixin {
         );
         RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
 
-        Vec2f scrollDirection = settings.skySettings().scrollDirection();
-        if (settings.skySettings().skyType() == SkyType.FISH) {
+        Vec2f scrollDirection = visualSettings.skySettings().scrollDirection();
+        if (visualSettings.skySettings().skyType() == SkyType.FISH) {
             float rotation = Vec2f.getYRotation(scrollDirection);
             poseStack.mulPose(new Quaternionf().rotateY(rotation));
 
@@ -301,13 +393,13 @@ public class LevelRendererMixin {
             scrollDirection = new Vec2f(scrollDirection.x() * cos - scrollDirection.y() * sin, scrollDirection.x() * sin + scrollDirection.y() * cos);
         }
 
-        if (settings.skySettings().skyType().getTexture() != null) {
-            ParadiseSkyRenderer.renderFadingTexture(poseStack, partialTick, level, 48, false, 1.0f, settings.skySettings().skyType().getTexture(), scrollDirection, settings.fogSettings().isPresent());
+        if (visualSettings.skySettings().skyType().getTexture() != null) {
+            ParadiseSkyRenderer.renderFadingTexture(poseStack, partialTick, level, 48, false, 1.0f, visualSettings.skySettings().skyType().getTexture(), scrollDirection, visualSettings.fogSettings().isPresent());
         }
 
-        ParadiseSkyRenderer.renderCelestialBodies(poseStack, settings);
+        ParadiseSkyRenderer.renderCelestialBodies(poseStack, visualSettings);
 
-        if (settings.skySettings().skyType() == SkyType.STARRY) {
+        if (visualSettings.skySettings().skyType() == SkyType.STARRY) {
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
             this.starBuffer.bind();
             this.starBuffer.drawWithShader(poseStack.last().pose(), projectionMatrix, GameRenderer.getPositionShader());
@@ -335,70 +427,25 @@ public class LevelRendererMixin {
                     target = "Lnet/minecraft/client/renderer/LevelRenderer;renderSectionLayer(Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
                     ordinal = 0))
     private void onAfterSolidChunks(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+        if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
+        
+        VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level);
+        if (visualSettings == null) return;
 
-        if (level == null) return;
+        PoseStack groundPose = new PoseStack();
+        groundPose.mulPose(camera.rotation().conjugate(new Quaternionf()));
+        float groundY = (float) -camera.getPosition().y;
+        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
 
-        if (ParadiseDimensionUtil.isParadiseDimension(level)) {
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableCull();
-
-            PoseStack groundPose = new PoseStack();
-            groundPose.mulPose(camera.rotation().conjugate(new Quaternionf()));
-            float groundY = (float)(0.0 - camera.getPosition().y);
-            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
-
-            VisualSettings settings = ParadiseDimensionUtil.getSettings(level).visualSettings();
-
-            Color4f skyColor = settings.fogSettings()
-                    .map(FogSettings::color)
-                    .orElse(settings.skySettings().skyColor());
-            ParadiseSkyRenderer.renderSolidQuad(groundPose, groundY + 0.98F, skyColor, skyColor.darken(), settings.fogSettings());
-
-            Vec2f scrollDirection = settings.skySettings().scrollDirection();
-            if (settings.skySettings().skyType() == SkyType.FISH) {
-                float rotation = Vec2f.getYRotation(scrollDirection);
-                groundPose.mulPose(new Quaternionf().rotateY(rotation));
-
-                float cos = Mth.cos(rotation);
-                float sin = Mth.sin(rotation);
-                scrollDirection = new Vec2f(scrollDirection.x() * cos - scrollDirection.y() * sin, scrollDirection.x() * sin + scrollDirection.y() * cos);
-            }
-
-            if (settings.skySettings().skyType().getTexture() != null) {
-
-                RenderSystem.disableDepthTest();
-                ParadiseSkyRenderer.renderFadingTexture(groundPose, partialTick, level, groundY, true, 0.7F, settings.skySettings().skyType().getTexture(), scrollDirection, settings.fogSettings().isPresent());
-                RenderSystem.enableDepthTest();
-
-            } else if (settings.skySettings().skyType() == SkyType.STARRY) {
-
-                RenderSystem.depthMask(false);
-                RenderSystem.depthFunc(GL11.GL_GEQUAL);
-                RenderSystem.setShaderColor(0.8f, 0.8f, 0.8f, 0.8f);
-                RenderSystem.enablePolygonOffset();
-                RenderSystem.polygonOffset(1.0f, 1_000_000.0f);
-
-                this.starBuffer.bind();
-                this.starBuffer.drawWithShader(
-                        new Matrix4f(groundPose.last().pose()).negateY(),
-                        projectionMatrix,
-                        GameRenderer.getPositionShader()
-                );
-                VertexBuffer.unbind();
-
-                RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-
-                RenderSystem.disablePolygonOffset();
-                RenderSystem.polygonOffset(0f, 0f);
-                RenderSystem.depthFunc(GL11.GL_LEQUAL);
-                RenderSystem.depthMask(true);
-
-            }
-
-            RenderSystem.enableCull();
-            RenderSystem.disableBlend();
-        }
+        ParadiseSkyRenderer.renderHorizon(
+            groundPose,
+            visualSettings,
+            level,
+            groundY,
+            partialTick,
+            projectionMatrix,
+            this.starBuffer
+        );
     }
 
     @Unique

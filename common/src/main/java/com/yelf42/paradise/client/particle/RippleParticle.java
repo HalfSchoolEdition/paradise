@@ -1,17 +1,27 @@
 package com.yelf42.paradise.client.particle;
 
+import org.joml.Quaternionf;
+
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yelf42.paradise.client.renderer.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.dimensions.settings.Color4f;
 import com.yelf42.paradise.dimensions.settings.FogSettings;
-import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.registry.ModParticles;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
+
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.*;
-import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.ParticleRenderType;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.util.Mth;
-import org.joml.Quaternionf;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class RippleParticle extends TextureSheetParticle {
 
@@ -46,18 +56,6 @@ public final class RippleParticle extends TextureSheetParticle {
         scale(INITIAL_SCALE);
     }
 
-    private static Color4f getRippleColor(ClientLevel level) {
-        ParadiseDimensionSettings settings = ParadiseDimensionUtil.getSettings(level);
-
-        if (settings == null) {
-            return FALLBACK_COLOR;
-        }
-
-        VisualSettings visual = settings.visualSettings();
-
-        return visual.fogSettings().map(FogSettings::color).orElse(visual.skySettings().skyColor());
-    }
-
     @Override
     public void tick() {
         super.tick();
@@ -87,7 +85,25 @@ public final class RippleParticle extends TextureSheetParticle {
         return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
 
-    public static final class Factory implements ParticleProvider<SimpleParticleType> {
+    public static void spawnSkyRippleAt(Level level, BlockPos blockPos, Vec3 pos) {
+        if (!level.isClientSide || !ParadiseDimensionUtil.isParadiseDimension(level)) return;
+
+        Color4f rippleColor = FALLBACK_COLOR;
+        VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level, blockPos);
+        if (visualSettings != null) {
+            rippleColor = visualSettings.fogSettings().map(FogSettings::color).orElse(visualSettings.skySettings().skyColor());
+        }
+
+        level.addParticle(
+                ColorParticleOption.create(ModParticles.RIPPLE, rippleColor.r(), rippleColor.g(), rippleColor.b()),
+                pos.x + (level.random.nextDouble() - 0.5) * 0.5,
+                blockPos.getY() + 1.01,
+                pos.z + (level.random.nextDouble() - 0.5) * 0.5,
+                0.0, 0.0, 0.0
+        );
+    }
+
+    public static final class Factory implements ParticleProvider<ColorParticleOption> {
         private final SpriteSet sprites;
 
         public Factory(SpriteSet sprites) {
@@ -95,8 +111,8 @@ public final class RippleParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-            Color4f color = getRippleColor(level);
+        public Particle createParticle(ColorParticleOption options, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+            Color4f color = new Color4f(options.getRed(), options.getGreen(), options.getBlue(), options.getAlpha());
             return new RippleParticle(level, x, y, z, color, sprites);
         }
     }

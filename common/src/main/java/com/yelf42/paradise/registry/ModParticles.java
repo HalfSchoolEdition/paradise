@@ -17,7 +17,7 @@ public class ModParticles {
 
     public static final LinkedHashMap<String, ParticleType<?>> REGISTERED_PARTICLES = new LinkedHashMap<>();
 
-    public static final SimpleParticleType RIPPLE = registerSimple("ripple");
+    public static final ParticleType<ColorParticleOption> RIPPLE = registerTinted("ripple");
 
     public static final SimpleParticleType BITS = registerSimple("bits");
     public static final SimpleParticleType LASTING_BITS = registerSimple("lasting_bits");

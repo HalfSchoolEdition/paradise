@@ -108,6 +108,7 @@ public class ParadiseNeoforgeClient {
         event.registerBlockEntityRenderer(ModBlockEntities.DIGITAL_TRANSIT_RECORD, (context) -> new DigitalSymbolRenderer<>(context, Paradise.identifier("textures/entity/info_symbol.png"), 1.45));
         event.registerBlockEntityRenderer(ModBlockEntities.DIGITAL_WHITELISTER, DigitalWhitelisterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.WARNING_LIGHT, WarningLightBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.DIGITAL_SKY, DigitalSkyBlockEntityRenderer::new);
 
         // Entity renderers
         event.registerEntityRenderer(ModEntities.CRASH_BOLT, CrashBoltRenderer::new);
@@ -139,6 +140,10 @@ public class ParadiseNeoforgeClient {
             event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_teleport"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setDigitalTeleportShader);
 
             event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("pixelize"), DefaultVertexFormat.NEW_ENTITY), ModRenderTypes::setPixelizeShader);
+        
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_projection_sky"), DefaultVertexFormat.POSITION), ModRenderTypes::setDigitalProjectionSkyShader);
+
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_projection_weather"), DefaultVertexFormat.POSITION), ModRenderTypes::setDigitalProjectionWeatherShader);
         } catch (IOException e) {
             throw new RuntimeException("Failed to register Paradise shaders", e);
         }

@@ -75,6 +75,18 @@ public class ParadiseFabricClient implements ClientModInitializer {
                     DefaultVertexFormat.NEW_ENTITY,
                     ModRenderTypes::setPixelizeShader
             );
+
+            context.register(
+                    Paradise.identifier("digital_projection_sky"),
+                    DefaultVertexFormat.POSITION,
+                    ModRenderTypes::setDigitalProjectionSkyShader
+            );
+
+            context.register(
+                    Paradise.identifier("digital_projection_weather"),
+                    DefaultVertexFormat.POSITION,
+                    ModRenderTypes::setDigitalProjectionWeatherShader
+            );
         });
 
         // Blocks
@@ -142,6 +154,7 @@ public class ParadiseFabricClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModBlockEntities.DIGITAL_TRANSIT_RECORD, (context) -> new DigitalSymbolRenderer<>(context, Paradise.identifier("textures/entity/info_symbol.png"), 1.45));
         BlockEntityRenderers.register(ModBlockEntities.DIGITAL_WHITELISTER, DigitalWhitelisterRenderer::new);
         BlockEntityRenderers.register(ModBlockEntities.WARNING_LIGHT, WarningLightBlockEntityRenderer::new);
+        BlockEntityRenderers.register(ModBlockEntities.DIGITAL_SKY, DigitalSkyBlockEntityRenderer::new);
 
         // Entities
         EntityRendererRegistry.register(ModEntities.CRASH_BOLT, CrashBoltRenderer::new);

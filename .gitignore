@@ -23,3 +23,5 @@ eclipse
 run
 runs
 /.idea/
+.vscode/*
+neoforge/.eclipse/*
