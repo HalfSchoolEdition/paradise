@@ -21,6 +21,7 @@ public final class ParadiseDimensionUtil {
 
     @Nullable
     public static ParadiseDimensionSettings getSettings(Level level) {
+        if (level == null) return null;
         ResourceLocation id = level.dimension().location();
 
         if (level.isClientSide) {

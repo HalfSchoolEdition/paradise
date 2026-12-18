@@ -27,6 +27,7 @@ public final class ParadiseVisualSettingsManager {
     public static VisualSettings getVisualSettings(ParadiseDimensionSettings dimensionSettings) {
         if (overrideVisualSettings != null) return overrideVisualSettings;
 
+        if (dimensionSettings == null) return null;
         return dimensionSettings.visualSettings();
     }
 
