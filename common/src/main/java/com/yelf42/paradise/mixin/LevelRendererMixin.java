@@ -37,6 +37,7 @@ import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
 import com.yelf42.paradise.dimensions.settings.FogSettings;
 import com.yelf42.paradise.dimensions.settings.Vec2f;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.dimensions.settings.SkyType;
 import com.yelf42.paradise.registry.ModItems;
 import com.yelf42.paradise.util.ParadiseDimensionUtil;
 
@@ -47,6 +48,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderBuffers;
@@ -113,6 +115,7 @@ public class LevelRendererMixin {
         }
     }
 
+    // TODO (HALF): Need to make sure these flush in the right order despite being dynamically created and destroyed :/
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
     private void paradise$endDigitalSkyFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
         DigitalSkyRenderer.endFrame(this.renderBuffers);
