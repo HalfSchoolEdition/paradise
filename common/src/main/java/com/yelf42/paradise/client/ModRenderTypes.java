@@ -1,5 +1,9 @@
 package com.yelf42.paradise.client;
 
+import com.yelf42.paradise.client.renderer.DigitalSkyRenderer;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.util.TimedCache;
+
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -16,6 +20,10 @@ import org.lwjgl.opengl.GL11;
 
 import java.util.function.Function;
 import java.util.function.IntSupplier;
+import java.util.List;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.concurrent.TimeUnit;
 
 public class ModRenderTypes extends RenderType {
 
@@ -257,13 +265,7 @@ public class ModRenderTypes extends RenderType {
     private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER = new ShaderStateShard(() -> digitalProjectionSkyShader);
     private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER = new ShaderStateShard(() -> digitalProjectionWeatherShader);
 
-    private static RenderType createDigitalProjection(
-            String name,
-            ShaderStateShard shader,
-            IntSupplier capture,
-            TransparencyStateShard transparency,
-            WriteMaskStateShard writeMask
-    ) {
+    private static RenderType createDigitalProjection(String name, ShaderStateShard shader, IntSupplier capture, TransparencyStateShard transparency, WriteMaskStateShard writeMask) {
         try {
             RenderType.CompositeState state = RenderType.CompositeState.builder()
                     .setShaderState(shader)
@@ -315,17 +317,17 @@ public class ModRenderTypes extends RenderType {
     private static final Set<RenderType> DIGITAL_PROJECTION_WEATHER_USED = new LinkedHashSet<>();
 
     public static RenderType getDigitalProjectionSky(VisualSettings visualSettings) {
-        SkyRenderKey renderKey = visualSettings.skyRenderKey();
+        VisualSettings.SkyRenderKey renderKey = visualSettings.skyRenderKey();
         RenderType renderType = DIGITAL_PROJECTION_SKY_TYPES.getCache().computeIfAbsent(renderKey, key -> createDigitalSkyProjection(visualSettings));
         DIGITAL_PROJECTION_SKY_USED.add(renderType);
-        DIGITAL_PROJECTION_SKY_TYPES.update(renderKey);
+        DIGITAL_PROJECTION_SKY_TYPES.updateTime(renderKey);
         return renderType;
     }
     public static RenderType getDigitalProjectionWeather(VisualSettings visualSettings) {
-        WeatherRenderKey renderKey = visualSettings.weatherRenderKey();
+        VisualSettings.WeatherRenderKey renderKey = visualSettings.weatherRenderKey();
         RenderType renderType = DIGITAL_PROJECTION_WEATHER_TYPES.getCache().computeIfAbsent(renderKey, key -> createDigitalWeatherProjection(visualSettings));
         DIGITAL_PROJECTION_WEATHER_USED.add(renderType);
-        DIGITAL_PROJECTION_WEATHER_TYPES.update(renderKey);
+        DIGITAL_PROJECTION_WEATHER_TYPES.updateTime(renderKey);
         return renderType;
     }
 

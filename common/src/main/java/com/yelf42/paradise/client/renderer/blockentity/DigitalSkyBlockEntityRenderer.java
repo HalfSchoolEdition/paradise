@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.client.ModRenderTypes;
-import com.yelf42.paradise.client.renderer.ParadiseSkyRenderContext;
+import com.yelf42.paradise.client.renderer.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
 
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -70,7 +70,7 @@ public final class DigitalSkyBlockEntityRenderer implements BlockEntityRenderer<
         Level level = skyBlock.getLevel();
         if (level == null) return;
 
-        VisualSettings visualSettings = ParadiseSkyRenderContext.getVisualSettings(level, skyBlock);
+        VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level, skyBlock);
         if (visualSettings == null) return;
 
         VertexConsumer skyBuffer = multiBufferSource.getBuffer(ModRenderTypes.getDigitalProjectionSky(visualSettings));

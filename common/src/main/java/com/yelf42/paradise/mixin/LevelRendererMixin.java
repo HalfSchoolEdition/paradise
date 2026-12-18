@@ -108,12 +108,12 @@ public class LevelRendererMixin {
         LevelRenderer levelRenderer = (LevelRenderer) (Object) this;
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
 
-        if (ModRenderTypes.digitalSkyProjectionShader != null) {
+        if (ModRenderTypes.digitalProjectionSkyShader != null && ModRenderTypes.digitalProjectionWeatherShader != null) {
             DigitalSkyRenderer.beginFrame(levelRenderer, camera, partialTick, projectionMatrix, this.starBuffer);
         }
     }
 
-    @Inject(method = "renderLevel", at = @At("RETURN"))
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
     private void paradise$endDigitalSkyFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
         DigitalSkyRenderer.endFrame(this.renderBuffers);
     }
@@ -353,6 +353,10 @@ public class LevelRendererMixin {
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
     private void onRenderSky(Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, Camera camera, boolean isFoggy, Runnable skyFogSetup, CallbackInfo ci) {
         if (!ParadiseDimensionUtil.isParadiseDimension(level)) return;
+
+        VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level);
+        if (visualSettings == null) return;
+
         skyFogSetup.run();
         ci.cancel();
 
@@ -361,9 +365,6 @@ public class LevelRendererMixin {
 
         PoseStack poseStack = new PoseStack();
         poseStack.mulPose(camera.rotation().conjugate(new Quaternionf()));
-
-        VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level);
-        if (visualSettings == null) return;
 
         var backgroundColor = visualSettings.fogSettings()
                 .map(FogSettings::color)
