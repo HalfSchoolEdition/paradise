@@ -1,4 +1,4 @@
-package com.yelf42.paradise.client.renderer;
+package com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 
 import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.dimensions.settings.ParadiseDimensionSettings;
