@@ -7,7 +7,9 @@ import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
@@ -68,17 +70,21 @@ public class ModComponents {
         }
     }
 
-    public static final DataComponentType<VisualSettingsComponent> VISUAL_SETTINGS = DataComponentType.<VisualSettingsComponent>builder().persistent(VisualSettingsComponent.CODEC).build();
+    public static final DataComponentType<VisualSettingsComponent> VISUAL_SETTINGS = DataComponentType.<VisualSettingsComponent>builder().persistent(VisualSettingsComponent.CODEC).networkSynchronized(VisualSettingsComponent.STREAM_CODEC).build();
     public record VisualSettingsComponent(VisualSettings settings) implements TooltipProvider {
         public static final Codec<VisualSettingsComponent> CODEC = RecordCodecBuilder.create(builder -> {
             return builder.group(
                     VisualSettings.CODEC.fieldOf("settings").forGetter(VisualSettingsComponent::settings)
             ).apply(builder, VisualSettingsComponent::new);
         });
+        public static final StreamCodec<RegistryFriendlyByteBuf, VisualSettingsComponent> STREAM_CODEC = StreamCodec.composite(
+                VisualSettings.STREAM_CODEC,
+                VisualSettingsComponent::settings,
+                VisualSettingsComponent::new
+        );
         @Override
         public void addToTooltip(Item.TooltipContext context, Consumer<Component> tooltip, TooltipFlag flag) {
             tooltip.accept(Component.literal("Visual Settings").withStyle(ChatFormatting.GOLD));
-
             tooltip.accept(Component.literal(settings.toString()));
         }
     }
