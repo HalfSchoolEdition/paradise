@@ -94,5 +94,6 @@ public class ModComponents {
         consumer.accept(DIMENSION_ADDRESS, Paradise.identifier("dimension_address"));
         consumer.accept(DOWNLOADER_ADDRESS, Paradise.identifier("downloader_address"));
         consumer.accept(SERVER_LOCATION, Paradise.identifier("server_location"));
+        consumer.accept(VISUAL_SETTINGS, Paradise.identifier("visual_settings"));
     }
 }
