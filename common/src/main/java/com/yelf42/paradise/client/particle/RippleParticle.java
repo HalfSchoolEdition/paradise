@@ -3,7 +3,7 @@ package com.yelf42.paradise.client.particle;
 import org.joml.Quaternionf;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.yelf42.paradise.client.renderer.ParadiseVisualSettingsManager;
+import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.dimensions.settings.Color4f;
 import com.yelf42.paradise.dimensions.settings.FogSettings;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;

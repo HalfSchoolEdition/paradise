@@ -35,6 +35,7 @@ public class ModItems {
     public static final Item DIGITAL_ARROW = registerItem("digital_arrow", DigitalArrowItem::new, new Item.Properties().rarity(Rarity.RARE).stacksTo(64));
     public static final Item DIGITAL_PINGER = registerItem("digital_pinger", DigitalPingerItem::new, new Item.Properties().rarity(Rarity.RARE).stacksTo(1));
 
+    public static final Item VISUAL_SETTINGS_DEBUG = registerItem("visual_settings_debug", VisualSettingsDebugItem::new, new Item.Properties().rarity(Rarity.EPIC).stacksTo(1));
 
     private static ResourceKey<Item> vanillaItemId(String name) {
         return ResourceKey.create(Registries.ITEM, Paradise.identifier(name));

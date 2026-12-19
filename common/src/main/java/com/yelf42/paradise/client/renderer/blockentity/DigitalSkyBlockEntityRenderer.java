@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.client.ModRenderTypes;
-import com.yelf42.paradise.client.renderer.ParadiseVisualSettingsManager;
+import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
 
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -109,6 +109,7 @@ public final class DigitalSkyBlockEntityRenderer implements BlockEntityRenderer<
         quad(buffer, pose, directionToFace(direction));
     }
 
+    // TODO (HALF): Have some sort of opaque color fallback when out of render distance
     @Override
     public int getViewDistance() {
         return 256;

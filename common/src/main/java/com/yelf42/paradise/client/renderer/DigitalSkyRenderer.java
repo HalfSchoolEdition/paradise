@@ -358,11 +358,11 @@ public final class DigitalSkyRenderer {
     }
 
     public static void endFrame(RenderBuffers renderBuffers) {
-        List<RenderType> skyRenderTypes = ModRenderTypes.consumeDigitalProjectionSky();
+        // List<RenderType> skyRenderTypes = ModRenderTypes.consumeDigitalProjectionSky();
         List<RenderType> weatherRenderTypes = ModRenderTypes.consumeDigitalProjectionWeather();
 
         try {
-            endRenderBatches(renderBuffers, skyRenderTypes);
+            // endRenderBatches(renderBuffers, skyRenderTypes);
             endRenderBatches(renderBuffers, weatherRenderTypes);
         } finally {
             frameContext = null;

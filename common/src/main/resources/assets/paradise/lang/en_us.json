@@ -103,6 +103,7 @@
   "item.paradise.digital_arrow": "Digital Arrow",
   "item.paradise.backup_record": "Backup Record",
   "item.paradise.digital_pinger": "Pinger",
+  "item.paradise.visual_settings_debug": "Visual Settings Debug Wand",
 
   "tooltip.item.gardening_staff":     "Cycles a target through its states",
   "tooltip.item.sculpting_staff":     "Creates a donut of sorts",

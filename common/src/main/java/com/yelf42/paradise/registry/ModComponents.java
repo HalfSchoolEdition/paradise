@@ -3,6 +3,7 @@ package com.yelf42.paradise.registry;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.yelf42.paradise.Paradise;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
@@ -64,6 +65,33 @@ public class ModComponents {
         public void addToTooltip(Item.TooltipContext tooltipContext, Consumer<Component> tooltip, TooltipFlag tooltipFlag) {
             String print = (location == null) ? "IDLE" : "ACTIVE";
             tooltip.accept(Component.literal(print).withStyle(ChatFormatting.AQUA));
+        }
+    }
+
+    public static final DataComponentType<VisualSettingsComponent> VISUAL_SETTINGS = DataComponentType.<VisualSettings>builder().persistent(VisualSettings.CODEC).build();
+    public record VisualSettingsComponent(VisualSettings settings) implements TooltipProvider {
+        public static final Codec<VisualSettingsComponent> CODEC = RecordCodecBuilder.create(builder -> {
+            return builder.group(
+                    VisualSettings.CODEC.fieldOf("settings").forGetter(VisualSettingsComponent::settings)
+            ).apply(builder, VisualSettingsComponent::new);
+        });
+        @Override
+        public void addToTooltip(Item.TooltipContext context, Consumer<Component> tooltip, TooltipFlag flag) {
+            if (!Screen.hasShiftDown()) {
+                tooltip.accept(Component.literal("[SHIFT]").withStyle(ChatFormatting.YELLOW));
+                return;
+            }
+
+            tooltip.accept(Component.literal("Visual Settings").withStyle(ChatFormatting.GOLD));
+
+            tooltip.accept(Component.literal("Ambient Light: " + settings.ambientLight()));
+            tooltip.accept(Component.literal("Fixed Time: " + settings.fixedTime()));
+            tooltip.accept(Component.literal("Spawn Fish: " + settings.spawnFish()));
+
+            tooltip.accept(Component.literal("Sky: " + settings.skySettings()));
+            tooltip.accept(Component.literal("Weather: " + settings.weatherSettings()));
+            tooltip.accept(Component.literal("Fog: " + settings.fogSettings()));
+            tooltip.accept(Component.literal("Tints: " + settings.tintSettings()));
         }
     }
 

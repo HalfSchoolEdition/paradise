@@ -33,7 +33,7 @@ import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.DigitalSkyRenderer;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
-import com.yelf42.paradise.client.renderer.ParadiseVisualSettingsManager;
+import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
 import com.yelf42.paradise.dimensions.settings.FogSettings;
 import com.yelf42.paradise.dimensions.settings.Vec2f;
