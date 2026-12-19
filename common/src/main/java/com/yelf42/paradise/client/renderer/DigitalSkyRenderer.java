@@ -24,6 +24,7 @@ import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.blockentity.DigitalSkyBlockEntityRenderer;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.dimensions.settings.WeatherSettings;
+import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;

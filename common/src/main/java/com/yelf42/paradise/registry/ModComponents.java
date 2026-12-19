@@ -68,7 +68,7 @@ public class ModComponents {
         }
     }
 
-    public static final DataComponentType<VisualSettingsComponent> VISUAL_SETTINGS = DataComponentType.<VisualSettings>builder().persistent(VisualSettings.CODEC).build();
+    public static final DataComponentType<VisualSettingsComponent> VISUAL_SETTINGS = DataComponentType.<VisualSettingsComponent>builder().persistent(VisualSettings.CODEC).build();
     public record VisualSettingsComponent(VisualSettings settings) implements TooltipProvider {
         public static final Codec<VisualSettingsComponent> CODEC = RecordCodecBuilder.create(builder -> {
             return builder.group(
@@ -77,21 +77,9 @@ public class ModComponents {
         });
         @Override
         public void addToTooltip(Item.TooltipContext context, Consumer<Component> tooltip, TooltipFlag flag) {
-            if (!Screen.hasShiftDown()) {
-                tooltip.accept(Component.literal("[SHIFT]").withStyle(ChatFormatting.YELLOW));
-                return;
-            }
-
             tooltip.accept(Component.literal("Visual Settings").withStyle(ChatFormatting.GOLD));
 
-            tooltip.accept(Component.literal("Ambient Light: " + settings.ambientLight()));
-            tooltip.accept(Component.literal("Fixed Time: " + settings.fixedTime()));
-            tooltip.accept(Component.literal("Spawn Fish: " + settings.spawnFish()));
-
-            tooltip.accept(Component.literal("Sky: " + settings.skySettings()));
-            tooltip.accept(Component.literal("Weather: " + settings.weatherSettings()));
-            tooltip.accept(Component.literal("Fog: " + settings.fogSettings()));
-            tooltip.accept(Component.literal("Tints: " + settings.tintSettings()));
+            tooltip.accept(Component.literal(settings.toString()));
         }
     }
 
