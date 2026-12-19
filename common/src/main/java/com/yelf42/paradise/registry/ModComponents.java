@@ -68,7 +68,7 @@ public class ModComponents {
         }
     }
 
-    public static final DataComponentType<VisualSettingsComponent> VISUAL_SETTINGS = DataComponentType.<VisualSettingsComponent>builder().persistent(VisualSettings.CODEC).build();
+    public static final DataComponentType<VisualSettingsComponent> VISUAL_SETTINGS = DataComponentType.<VisualSettingsComponent>builder().persistent(VisualSettingsComponent.CODEC).build();
     public record VisualSettingsComponent(VisualSettings settings) implements TooltipProvider {
         public static final Codec<VisualSettingsComponent> CODEC = RecordCodecBuilder.create(builder -> {
             return builder.group(
