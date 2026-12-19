@@ -42,7 +42,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 
-public final class DigitalSkyRenderer {
+public final class DigitalProjectionRenderer {
     private static FrameContext frameContext;
 
     private static TextureTarget skyRenderTarget;
@@ -50,7 +50,7 @@ public final class DigitalSkyRenderer {
     private static int renderTargetWidth = -1;
     private static int renderTargetHeight = -1;
 
-    private DigitalSkyRenderer() {}
+    private DigitalProjectionRenderer() {}
 
     public static void beginFrame(LevelRenderer renderer, Camera camera, float partialTick,Matrix4f projectionMatrix, VertexBuffer starBuffer) {
         frameContext = new FrameContext(renderer, camera, partialTick, new Matrix4f(projectionMatrix), starBuffer);

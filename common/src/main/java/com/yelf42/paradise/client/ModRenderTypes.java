@@ -1,6 +1,6 @@
 package com.yelf42.paradise.client;
 
-import com.yelf42.paradise.client.renderer.DigitalSkyRenderer;
+import com.yelf42.paradise.client.renderer.DigitalProjectionRenderer;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.util.TimedCache;
 
@@ -301,11 +301,11 @@ public class ModRenderTypes extends RenderType {
     }
 
     private static RenderType createDigitalSkyProjection(VisualSettings visualSettings) {
-        return createDigitalProjection("paradise_digital_sky_projection", RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER, () -> DigitalSkyRenderer.captureSky(visualSettings), NO_TRANSPARENCY, COLOR_DEPTH_WRITE);
+        return createDigitalProjection("paradise_digital_sky_projection", RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER, () -> DigitalProjectionRenderer.captureSky(visualSettings), NO_TRANSPARENCY, COLOR_DEPTH_WRITE);
     }
 
     private static RenderType createDigitalWeatherProjection(VisualSettings visualSettings) {
-        return createDigitalProjection("paradise_digital_weather_projection", RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER, () -> DigitalSkyRenderer.captureWeather(visualSettings), PREMULTIPLIED_ALPHA, COLOR_WRITE);
+        return createDigitalProjection("paradise_digital_weather_projection", RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER, () -> DigitalProjectionRenderer.captureWeather(visualSettings), PREMULTIPLIED_ALPHA, COLOR_WRITE);
     }
 
     // Simple time based cache that removes render types that are unused for too long

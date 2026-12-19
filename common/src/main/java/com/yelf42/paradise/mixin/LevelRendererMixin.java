@@ -31,7 +31,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.ModRenderTypes;
-import com.yelf42.paradise.client.renderer.DigitalSkyRenderer;
+import com.yelf42.paradise.client.renderer.DigitalProjectionRenderer;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
 import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
@@ -113,14 +113,14 @@ public class LevelRendererMixin {
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
 
         if (ModRenderTypes.digitalProjectionSkyShader != null && ModRenderTypes.digitalProjectionWeatherShader != null) {
-            DigitalSkyRenderer.beginFrame(levelRenderer, camera, partialTick, projectionMatrix, this.starBuffer);
+            DigitalProjectionRenderer.beginFrame(levelRenderer, camera, partialTick, projectionMatrix, this.starBuffer);
         }
     }
 
     // TODO (HALF): Need to make sure these flush in the right order despite being dynamically created and destroyed :/
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
     private void paradise$endDigitalSkyFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
-        DigitalSkyRenderer.endFrame(this.renderBuffers);
+        DigitalProjectionRenderer.endFrame(this.renderBuffers);
     }
 
     @Unique
