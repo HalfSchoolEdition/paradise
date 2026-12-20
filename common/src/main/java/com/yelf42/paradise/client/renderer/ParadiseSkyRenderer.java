@@ -20,6 +20,8 @@ import java.util.function.Function;
 
 public class ParadiseSkyRenderer {
 
+    public static final float HORIZON_HEIGHT = 0.98F;
+
     private static final ResourceLocation SUN_TEXTURE = ResourceLocation.withDefaultNamespace("textures/environment/sun.png");
     private static final ResourceLocation MOON_TEXTURE = ResourceLocation.withDefaultNamespace("textures/environment/moon_phases.png");
     private static final float SUN_SIZE = 30.0F;
@@ -211,7 +213,7 @@ public class ParadiseSkyRenderer {
 
             renderSolidQuad(
                     poseStack,
-                    groundY + 0.98F,
+                    groundY + HORIZON_HEIGHT,
                     skyColor,
                     skyColor.darken(),
                     fogSettings
@@ -253,12 +255,12 @@ public class ParadiseSkyRenderer {
                 RenderSystem.enablePolygonOffset();
                 RenderSystem.polygonOffset(1.0F, 1_000_000.0F);
 
-                starBuffer.bind();
-                starBuffer.drawWithShader(
-                        new Matrix4f(poseStack.last().pose()).negateY(),
-                        projectionMatrix,
-                        GameRenderer.getPositionShader()
-                );
+                // starBuffer.bind();
+                // starBuffer.drawWithShader(
+                //         new Matrix4f(poseStack.last().pose()).negateY(),
+                //         projectionMatrix,
+                //         GameRenderer.getPositionShader()
+                // );
 
                 VertexBuffer.unbind();
             }

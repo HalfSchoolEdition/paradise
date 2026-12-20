@@ -1,8 +1,6 @@
 package com.yelf42.paradise.client.renderer;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
@@ -22,9 +20,9 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yelf42.paradise.blocks.DigitalSkyBlockEntity;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.blockentity.DigitalSkyBlockEntityRenderer;
+import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.dimensions.settings.WeatherSettings;
-import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -37,8 +35,11 @@ import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 
@@ -130,6 +131,7 @@ public final class DigitalProjectionRenderer {
             ParadiseVisualSettingsManager.setOverrideVisualSettings(visualSettings);
 
             // Capture Sky Render
+            // TODO (HALF): Fog colour doesnt seem to work when underwater n stuff ugh
             Runnable setupSkyFog = () -> FogRenderer.setupFog(
                 frameContext.camera,
                 FogRenderer.FogMode.FOG_SKY,
@@ -150,6 +152,7 @@ public final class DigitalProjectionRenderer {
             groundPose.mulPose(frameContext.camera.rotation().conjugate(new Quaternionf()));
             float groundY = (float) -cameraPosition.y;
 
+            // TODO (HALF): The star colors are wrong???
             ParadiseSkyRenderer.renderHorizon(
                 groundPose,
                 visualSettings,
@@ -193,6 +196,7 @@ public final class DigitalProjectionRenderer {
 
         try {
             modelViewStack.identity();
+            modelViewStack.rotate(cameraRotation);
             RenderSystem.applyModelViewMatrix();
 
             // Switch to our Weather Render Target
@@ -210,9 +214,9 @@ public final class DigitalProjectionRenderer {
             // Set the Visual Settings as the default
             ParadiseVisualSettingsManager.setOverrideVisualSettings(visualSettings);
 
-            // Create a depth buffer from the nearby skyblocks
-            // renderDigitalSkyDepth(captureContext);
+            // Use the depth buffer to make sure only rain within the skyblocks bounds is rendered
             weatherRenderTarget.copyDepthFrom(mainRenderTarget);
+            weatherRenderTarget.bindWrite(true);
 
             // Capture weather render
             ParadiseWeatherRenderer.render(
@@ -242,99 +246,6 @@ public final class DigitalProjectionRenderer {
 
         return weatherRenderTarget.getColorTextureId();
     }
-
-    // private static void renderDigitalSkyDepth(CaptureContext captureContext) {
-    //     ClientLevel level = captureContext.minecraft.level;
-        
-    //     Vec3 cameraPosition = frameContext.camera.getPosition();
-    //     Quaternionf cameraRotation = frameContext.camera.rotation().conjugate(new Quaternionf());
-
-    //     int renderDistance = ParadiseWeatherRenderer.RENDER_RADIUS;
-    //     int renderDistanceSq = renderDistance * renderDistance;
-    //     int chunkRenderDistance = Mth.ceil((double) renderDistance / SectionPos.SECTION_SIZE);
-
-    //     int centerChunkX = SectionPos.blockToSectionCoord(Mth.floor(cameraPosition.x));
-    //     int centerChunkZ = SectionPos.blockToSectionCoord(Mth.floor(cameraPosition.z));
-
-    //     RenderSystem.enableDepthTest();
-    //     RenderSystem.depthFunc(GL11.GL_LEQUAL);
-    //     RenderSystem.depthMask(true);
-
-    //     RenderSystem.disableBlend();
-    //     RenderSystem.disableCull();
-
-    //     GL11.glColorMask(false, false, false, false);
-
-    //     RenderSystem.setShader(GameRenderer::getPositionShader);
-
-    //     BufferBuilder buffer = null;
-
-    //     try {
-    //         // Go through all chunks within weather render distance
-    //         for (int chunkX = centerChunkX - chunkRenderDistance; chunkX <= centerChunkX + chunkRenderDistance; chunkX++) {
-    //             for (int chunkZ = centerChunkZ - chunkRenderDistance; chunkZ <= centerChunkZ + chunkRenderDistance; chunkZ++) {
-
-    //                 // Check if the chunk is available
-    //                 LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
-    //                 if (chunk != null) {
-
-    //                     // Go through block entities and check if they are valid sky blocks
-    //                     for (var blockEntity : chunk.getBlockEntities().values()) {
-    //                         if (blockEntity instanceof DigitalSkyBlockEntity skyBlock && !skyBlock.isRemoved()) {
-                                
-    //                             // Check if the sky block is within the weather render distance
-    //                             BlockPos pos = skyBlock.getBlockPos();
-    //                             if (pos.distToCenterSqr(cameraPosition) <= renderDistanceSq) {
-
-    //                                 // Check for all directions if the face should be rendered
-    //                                 var state = skyBlock.getBlockState();
-    //                                 for (Direction direction : Direction.values()) {
-    //                                     if (Block.shouldRenderFace(state, level, pos, direction, pos.relative(direction))) {
-                                            
-    //                                         // Allocate a buffer if at least once sky block is found
-    //                                         if (buffer == null) {
-    //                                             buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-    //                                         }
-                                            
-    //                                         // Render the face into the depth buffer
-    //                                         addDigitalSkyFace(buffer, pos, direction, cameraPosition, cameraRotation);
-    //                                     }
-    //                                 }
-    //                             }
-    //                         }
-    //                     }
-    //                 }
-    //             }
-    //         }
-
-    //         if (buffer != null) {
-    //             BufferUploader.drawWithShader(buffer.buildOrThrow());
-    //         }
-    //     } finally {
-    //         GL11.glColorMask(true, true, true, true);
-
-    //         RenderSystem.depthMask(false);
-    //         RenderSystem.depthFunc(GL11.GL_GREATER);
-
-    //         RenderSystem.enableDepthTest();
-    //         RenderSystem.enableCull();
-    //     }
-    // }
-
-    // private static void addDigitalSkyFace(BufferBuilder buffer, BlockPos pos, Direction direction, Vec3 cameraPosition, Quaternionf cameraRotation) {
-    //     float[][] vertices = DigitalSkyBlockEntityRenderer.directionToFace(direction);
-    //     float x = (float) (pos.getX() - cameraPosition.x);
-    //     float y = (float) (pos.getY() - cameraPosition.y);
-    //     float z = (float) (pos.getZ() - cameraPosition.z);
-
-    //     Vector3f vertexPos = new Vector3f();
-    //     for (float[] vertex : vertices) {
-    //         vertexPos.set(x + vertex[0], y + vertex[1], z + vertex[2]);
-
-    //         cameraRotation.transform(vertexPos);
-    //         buffer.addVertex(vertexPos.x, vertexPos.y, vertexPos.z);
-    //     }
-    // }
 
     // private static void restoreWorldFog(Minecraft minecraft, FrameContext context) {
     //     if (minecraft.level == null) return;

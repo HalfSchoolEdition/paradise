@@ -1,14 +1,23 @@
 package com.yelf42.paradise.client;
 
-import com.yelf42.paradise.client.renderer.DigitalProjectionRenderer;
-import com.yelf42.paradise.dimensions.settings.VisualSettings;
-import com.yelf42.paradise.util.TimedCache;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.function.IntSupplier;
+
+import org.lwjgl.opengl.GL11;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.yelf42.paradise.client.renderer.DigitalProjectionRenderer;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
+import com.yelf42.paradise.util.TimedCache;
+
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderStateShard;
@@ -16,14 +25,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-import org.lwjgl.opengl.GL11;
-
-import java.util.function.Function;
-import java.util.function.IntSupplier;
-import java.util.List;
-import java.util.Set;
-import java.util.LinkedHashSet;
-import java.util.concurrent.TimeUnit;
 
 public class ModRenderTypes extends RenderType {
 
@@ -32,6 +33,7 @@ public class ModRenderTypes extends RenderType {
         throw new IllegalStateException("This class is not meant to be constructed!");
     }
 
+    // For rendering a texture that uses premultiplied alpha already
     private static final TransparencyStateShard PREMULTIPLIED_ALPHA =
             new TransparencyStateShard(
                     "premultiplied_alpha",
@@ -265,19 +267,8 @@ public class ModRenderTypes extends RenderType {
     private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER = new ShaderStateShard(() -> digitalProjectionSkyShader);
     private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER = new ShaderStateShard(() -> digitalProjectionWeatherShader);
 
-    private static RenderType createDigitalProjection(String name, ShaderStateShard shader, IntSupplier capture, TransparencyStateShard transparency, WriteMaskStateShard writeMask) {
+    private static RenderType createDigitalProjection(String name, RenderType.CompositeState state, IntSupplier capture) {
         try {
-            RenderType.CompositeState state = RenderType.CompositeState.builder()
-                    .setShaderState(shader)
-                    .setTextureState(new EmptyTextureStateShard(() -> {}, () -> {}))
-                    .setTransparencyState(transparency)
-                    .setDepthTestState(LEQUAL_DEPTH_TEST)
-                    .setCullState(NO_CULL)
-                    .setLightmapState(NO_LIGHTMAP)
-                    .setOverlayState(NO_OVERLAY)
-                    .setWriteMaskState(writeMask)
-                    .createCompositeState(false);
-
             RenderType base = RenderType.create(name, DefaultVertexFormat.POSITION,
                     VertexFormat.Mode.QUADS, 256, false, false, state);
 
@@ -301,11 +292,32 @@ public class ModRenderTypes extends RenderType {
     }
 
     private static RenderType createDigitalSkyProjection(VisualSettings visualSettings) {
-        return createDigitalProjection("paradise_digital_sky_projection", RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER, () -> DigitalProjectionRenderer.captureSky(visualSettings), NO_TRANSPARENCY, COLOR_DEPTH_WRITE);
+        RenderType.CompositeState state = RenderType.CompositeState.builder()
+                .setShaderState(RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER)
+                .setTextureState(new EmptyTextureStateShard(() -> {}, () -> {}))
+                .setTransparencyState(NO_TRANSPARENCY)
+                .setDepthTestState(LEQUAL_DEPTH_TEST)
+                .setCullState(CULL)
+                .setLightmapState(NO_LIGHTMAP)
+                .setOverlayState(NO_OVERLAY)
+                .setWriteMaskState(COLOR_DEPTH_WRITE)
+                .createCompositeState(false);
+        return createDigitalProjection("paradise_digital_sky_projection", state, () -> DigitalProjectionRenderer.captureSky(visualSettings));
     }
 
     private static RenderType createDigitalWeatherProjection(VisualSettings visualSettings) {
-        return createDigitalProjection("paradise_digital_weather_projection", RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER, () -> DigitalProjectionRenderer.captureWeather(visualSettings), PREMULTIPLIED_ALPHA, COLOR_WRITE);
+        RenderType.CompositeState state = RenderType.CompositeState.builder()
+                .setShaderState(RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER)
+                .setTextureState(new EmptyTextureStateShard(() -> {}, () -> {}))
+                .setTransparencyState(PREMULTIPLIED_ALPHA)
+                .setLayeringState(RenderStateShard.POLYGON_OFFSET_LAYERING)
+                .setDepthTestState(LEQUAL_DEPTH_TEST)
+                .setCullState(CULL)
+                .setLightmapState(NO_LIGHTMAP)
+                .setOverlayState(NO_OVERLAY)
+                .setWriteMaskState(COLOR_WRITE)
+                .createCompositeState(false);
+        return createDigitalProjection("paradise_digital_weather_projection", state, () -> DigitalProjectionRenderer.captureWeather(visualSettings));
     }
 
     // Simple time based cache that removes render types that are unused for too long

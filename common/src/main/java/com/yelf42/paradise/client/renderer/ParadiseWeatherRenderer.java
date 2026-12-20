@@ -1,26 +1,31 @@
 package com.yelf42.paradise.client.renderer;
 
+import org.lwjgl.opengl.GL11;
+
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yelf42.paradise.dimensions.settings.Vec2f;
 import com.yelf42.paradise.dimensions.settings.WeatherSettings;
+
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.Camera;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
-
-import net.minecraft.world.phys.AABB;
-import org.joml.Quaternionf;
-import org.lwjgl.opengl.GL11;
+import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
 
 public final class ParadiseWeatherRenderer {
 
-    public static final int RENDER_RADIUS = 10;
-
+    private static final int RENDER_RADIUS = 10;
     private static final int HEIGHT_CACHE_MISS = Integer.MIN_VALUE;
     private static final double COLUMN_WIDTH = 1.0D;
     private static final double UV_SCALE = 0.2D;
@@ -39,7 +44,7 @@ public final class ParadiseWeatherRenderer {
         render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, false);
     }
 
-    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings, boolean isSkyBlock) {
+    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings, boolean isProjection) {
         if (settings.type().getTexture() == null) return;
 
         Vec2f fallDirection = settings.fallDirection();
@@ -67,7 +72,7 @@ public final class ParadiseWeatherRenderer {
 
         boolean simpleClipping = driftLength <= SIMPLE_CLIPPING_THRESHOLD;
         int depthFn = GL11.GL_LEQUAL;
-        if (isSkyBlock) {
+        if (isProjection) {
             depthFn = GL11.GL_GREATER;
         }
 
@@ -79,9 +84,19 @@ public final class ParadiseWeatherRenderer {
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(depthFn);
             RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
             RenderSystem.depthMask(false);
             RenderSystem.disableCull();
+
+            RenderSystem.defaultBlendFunc();
+            if (isProjection) {
+                // Projecting the weather requires using premultiplied alpha
+                RenderSystem.blendFuncSeparate(
+                        GL11.GL_SRC_ALPHA,
+                        GL11.GL_ONE_MINUS_SRC_ALPHA,
+                        GL11.GL_ONE,
+                        GL11.GL_ONE_MINUS_SRC_ALPHA
+                );
+            }
 
             RenderSystem.setShader(GameRenderer::getParticleShader);
             RenderSystem.setShaderTexture(0, settings.type().getTexture());
@@ -131,7 +146,7 @@ public final class ParadiseWeatherRenderer {
                     double clipLeft;
                     double clipRight;
 
-                    if (isSkyBlock) {
+                    if (isProjection) {
                         clipLeft = 1.0D;
                         clipRight = 1.0D;
                     } else if (simpleClipping) {
@@ -200,6 +215,16 @@ public final class ParadiseWeatherRenderer {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             lightTexture.turnOffLightLayer();
         }
+    }
+
+    public static boolean isWithinRenderDistance(Camera camera, BlockPos blockPos, double error) {
+        if (camera == null) return true;
+
+        Vec3 cameraPos = camera.getPosition();
+        Vec3 blockCenter = Vec3.atCenterOf(blockPos);
+        return Math.abs(blockCenter.x - cameraPos.x) <= RENDER_RADIUS + error
+                && Math.abs(blockCenter.y - cameraPos.y) <= RENDER_RADIUS + error
+                && Math.abs(blockCenter.z - cameraPos.z) <= RENDER_RADIUS + error;
     }
 
     // /**
