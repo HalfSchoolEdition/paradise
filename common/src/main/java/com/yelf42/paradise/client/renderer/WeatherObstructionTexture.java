@@ -12,6 +12,7 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.yelf42.paradise.blocks.DigitalSkyBlock;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -33,6 +34,7 @@ public final class WeatherObstructionTexture {
 
     private static final Map<Long, ChunkSnapshot> CHUNKS = new HashMap<>();
     private static final Set<Long> DIRTY_CHUNKS = new HashSet<>();
+    private static final Set<BlockPos> SKY_BLOCKS = new HashSet<>();
 
     private static ClientLevel cachedLevel;
     private static int originX;
@@ -74,6 +76,7 @@ public final class WeatherObstructionTexture {
             height = nextHeight;
             CHUNKS.clear();
             DIRTY_CHUNKS.clear();
+            SKY_BLOCKS.clear();
             volume = new byte[WIDTH * height * WIDTH];
             dirty = true;
         }
@@ -87,7 +90,11 @@ public final class WeatherObstructionTexture {
                 LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
 
                 if (chunk == null) {
-                    if (CHUNKS.remove(key) != null) changed = true;
+                    ChunkSnapshot removed = CHUNKS.remove(key);
+                    if (removed != null) {
+                        SKY_BLOCKS.removeAll(removed.skyBlocks);
+                        changed = true;
+                    }
                     DIRTY_CHUNKS.remove(key);
                     continue;
                 }
@@ -98,7 +105,12 @@ public final class WeatherObstructionTexture {
                         || DIRTY_CHUNKS.remove(key);
 
                 if (needsScan) {
+                    if (previous != null) {
+                        SKY_BLOCKS.removeAll(previous.skyBlocks);
+                    }
+
                     byte[] occupied = new byte[16 * height * 16];
+                    Set<BlockPos> chunkSkyBlocks = new HashSet<>();
 
                     for (int localZ = 0; localZ < 16; localZ++) {
                         for (int localY = 0; localY < height; localY++) {
@@ -107,6 +119,9 @@ public final class WeatherObstructionTexture {
                             for (int localX = 0; localX < 16; localX++) {
                                 cursor.set((chunkX << 4) + localX, worldY, (chunkZ << 4) + localZ);
                                 var state = chunk.getBlockState(cursor);
+                                if (state.getBlock() instanceof DigitalSkyBlock) {
+                                    chunkSkyBlocks.add(cursor.immutable());
+                                }
                                 if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
                                     occupied[localX + 16 * (localY + height * localZ)] = (byte) 0xFF;
                                 }
@@ -114,7 +129,9 @@ public final class WeatherObstructionTexture {
                         }
                     }
 
-                    CHUNKS.put(key, new ChunkSnapshot(chunk, occupied));
+                    ChunkSnapshot snapshot = new ChunkSnapshot(chunk, occupied, chunkSkyBlocks);
+                    CHUNKS.put(key, snapshot);
+                    SKY_BLOCKS.addAll(chunkSkyBlocks);
                     changed = true;
                 }
             }
@@ -192,6 +209,14 @@ public final class WeatherObstructionTexture {
 
     private static final int GL30_R8 = 0x8229;
 
+    /**
+     * Digital Sky blocks discovered while building the current obstruction
+     * volume. The returned set is a snapshot so callers cannot mutate the cache.
+     */
+    public static Set<BlockPos> skyBlocks() {
+        return Set.copyOf(SKY_BLOCKS);
+    }
+
     public static float originX() { return originX; }
     public static float originY() { return minY; }
     public static float originZ() { return originZ; }
@@ -207,9 +232,10 @@ public final class WeatherObstructionTexture {
         cachedLevel = null;
         CHUNKS.clear();
         DIRTY_CHUNKS.clear();
+        SKY_BLOCKS.clear();
         volume = null;
         dirty = true;
     }
 
-    private record ChunkSnapshot(LevelChunk chunk, byte[] occupied) {}
+    private record ChunkSnapshot(LevelChunk chunk, byte[] occupied, Set<BlockPos> skyBlocks) {}
 }
