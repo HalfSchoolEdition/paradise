@@ -173,7 +173,7 @@ public final class ParadiseWeatherRenderer {
 
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings, boolean isProjection) {
         renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, isProjection,
-                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null);
+                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null, false);
     }
 
     private static void renderInternal(LightTexture lightTexture, ClientLevel level, float partialTick,
