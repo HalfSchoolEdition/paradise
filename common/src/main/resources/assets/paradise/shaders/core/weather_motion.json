@@ -96,13 +96,13 @@
       ]
     },
     {
-      "name": "SourceBlock",
-      "type": "int",
+      "name": "SourceFaceNormal",
+      "type": "float",
       "count": 3,
       "values": [
-        -1000000,
-        -1000000,
-        -1000000
+        0,
+        0,
+        0
       ]
     },
     {
