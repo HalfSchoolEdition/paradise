@@ -68,13 +68,6 @@ public final class WeatherObstructionTexture {
                 || nextHeight != height
                 || volume == null;
 
-        if (!rebuild && !dirty && DIRTY_CHUNKS.isEmpty()) {
-            GL13.glActiveTexture(GL13.GL_TEXTURE1);
-            GL11.glBindTexture(GL12.GL_TEXTURE_3D, textureId);
-            GL13.glActiveTexture(GL13.GL_TEXTURE0);
-            return;
-        }
-
         if (rebuild) {
             cachedLevel = level;
             originX = nextOriginX;
