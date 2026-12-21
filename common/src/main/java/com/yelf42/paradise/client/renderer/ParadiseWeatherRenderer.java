@@ -8,12 +8,14 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.dimensions.settings.Vec2f;
 import com.yelf42.paradise.dimensions.settings.WeatherSettings;
 
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.Camera;
@@ -29,9 +31,6 @@ public final class ParadiseWeatherRenderer {
     private static final int HEIGHT_CACHE_MISS = Integer.MIN_VALUE;
     private static final double COLUMN_WIDTH = 1.0D;
     private static final double UV_SCALE = 0.2D;
-    private static final double SIMPLE_CLIPPING_THRESHOLD = 0.25D;
-    private static final double CLIP_SAMPLE_SPACING = 0.5D;
-    private static final int CLIP_REFINEMENT_ITERATIONS = 8;
 
     private static final Long2IntOpenHashMap HEIGHT_CACHE = new Long2IntOpenHashMap(1024);
     private static final BlockPos.MutableBlockPos LIGHT_POS = new BlockPos.MutableBlockPos();
@@ -41,10 +40,43 @@ public final class ParadiseWeatherRenderer {
     }
 
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
-        render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, false);
+        renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, false,
+                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null);
+    }
+
+    public static void renderProjection(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
+        renderProjection(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings,
+                null, cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D);
+    }
+
+    /**
+     * Renders projected weather with a source-specific top plane and vertical
+     * travel distance. This allows each Digital Sky source to use its own height.
+     */
+    public static void renderProjection(LightTexture lightTexture, ClientLevel level, float partialTick,
+                                        double cameraX, double cameraY, double cameraZ,
+                                        WeatherSettings settings, double sourceTopY, double verticalSpan) {
+        renderProjection(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings,
+                null, sourceTopY, verticalSpan);
+    }
+
+    public static void renderProjection(LightTexture lightTexture, ClientLevel level, float partialTick,
+                                        double cameraX, double cameraY, double cameraZ,
+                                        WeatherSettings settings, BlockPos sourceBlock,
+                                        double sourceTopY, double verticalSpan) {
+        renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, true,
+                sourceTopY, verticalSpan, sourceBlock);
     }
 
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings, boolean isProjection) {
+        renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, isProjection,
+                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null);
+    }
+
+    private static void renderInternal(LightTexture lightTexture, ClientLevel level, float partialTick,
+                                       double cameraX, double cameraY, double cameraZ,
+                                       WeatherSettings settings, boolean isProjection,
+                                       double topY, double verticalSpan, BlockPos sourceBlock) {
         if (settings.type().getTexture() == null) return;
 
         Vec2f fallDirection = settings.fallDirection();
@@ -57,20 +89,17 @@ public final class ParadiseWeatherRenderer {
         double uvDriftY = uvDrift.y();
         double fallSpeed = settings.fallSpeed();
 
-        double verticalSpan = RENDER_RADIUS * 2.0D;
-        double topY = cameraY + RENDER_RADIUS;
-
-        int centerX = Mth.floor(cameraX + fallX * cameraY);
-        int centerZ = Mth.floor(cameraZ + fallZ * cameraY);
+        double fieldCenterX = sourceBlock == null ? cameraX : sourceBlock.getX() + 0.5D;
+        double fieldCenterZ = sourceBlock == null ? cameraZ : sourceBlock.getZ() + 0.5D;
+        double fieldHeight = sourceBlock == null ? cameraY : topY;
+        int centerX = Mth.floor(fieldCenterX + fallX * fieldHeight);
+        int centerZ = Mth.floor(fieldCenterZ + fallZ * fieldHeight);
 
         double time = (double) level.getGameTime() + (double) partialTick;
 
         double driftX = fallX * verticalSpan;
         double driftZ = fallZ * verticalSpan;
 
-        double driftLength = Math.sqrt(driftX * driftX + driftZ * driftZ);
-
-        boolean simpleClipping = driftLength <= SIMPLE_CLIPPING_THRESHOLD;
         int depthFn = GL11.GL_LEQUAL;
         if (isProjection) {
             depthFn = GL11.GL_GREATER;
@@ -98,7 +127,33 @@ public final class ParadiseWeatherRenderer {
                 );
             }
 
-            RenderSystem.setShader(GameRenderer::getParticleShader);
+            if (isProjection) {
+                RenderSystem.setShader(() -> ModRenderTypes.weatherMotionShader);
+                WeatherObstructionTexture.bind(level, cameraX, cameraZ);
+
+                ShaderInstance shader = ModRenderTypes.weatherMotionShader;
+                shader.getUniform("CameraPosition").set((float) cameraX, (float) cameraY, (float) cameraZ);
+                shader.getUniform("VolumeOrigin").set(
+                        WeatherObstructionTexture.originX(),
+                        WeatherObstructionTexture.originY(),
+                        WeatherObstructionTexture.originZ()
+                );
+                shader.getUniform("VolumeSize").set(
+                        WeatherObstructionTexture.width(),
+                        WeatherObstructionTexture.height(),
+                        WeatherObstructionTexture.width()
+                );
+                shader.getUniform("FallDirection").set((float) fallX, (float) fallZ);
+                shader.getUniform("TopY").set((float) topY);
+                shader.getUniform("VerticalSpan").set((float) verticalSpan);
+                shader.getUniform("SourceBlock").set(
+                        sourceBlock == null ? -1000000 : sourceBlock.getX() - (int) WeatherObstructionTexture.originX(),
+                        sourceBlock == null ? -1000000 : sourceBlock.getY() - (int) WeatherObstructionTexture.originY(),
+                        sourceBlock == null ? -1000000 : sourceBlock.getZ() - (int) WeatherObstructionTexture.originZ()
+                );
+            } else {
+                RenderSystem.setShader(GameRenderer::getParticleShader);
+            }
             RenderSystem.setShaderTexture(0, settings.type().getTexture());
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
@@ -113,8 +168,10 @@ public final class ParadiseWeatherRenderer {
                     double cameraColumnX = columnX - fallX * cameraY;
                     double cameraColumnZ = columnZ - fallZ * cameraY;
 
-                    double relativeX = cameraColumnX - cameraX;
-                    double relativeZ = cameraColumnZ - cameraZ;
+                    double referenceColumnX = sourceBlock == null ? cameraColumnX : columnX - fallX * topY;
+                    double referenceColumnZ = sourceBlock == null ? cameraColumnZ : columnZ - fallZ * topY;
+                    double relativeX = referenceColumnX - fieldCenterX;
+                    double relativeZ = referenceColumnZ - fieldCenterZ;
 
                     double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
 
@@ -146,25 +203,20 @@ public final class ParadiseWeatherRenderer {
                     double clipLeft;
                     double clipRight;
 
+                    double halfWidth = COLUMN_WIDTH * 0.5D;
+
+                    double topLeftX = topX - widthX * halfWidth;
+                    double topLeftZ = topZ - widthZ * halfWidth;
+
+                    double topRightX = topX + widthX * halfWidth;
+                    double topRightZ = topZ + widthZ * halfWidth;
+
                     if (isProjection) {
+                        // The projection shader clips each vertex against the 3D
+                        // occupancy texture, preserving the original quad until GPU clipping.
                         clipLeft = 1.0D;
                         clipRight = 1.0D;
-                    } else if (simpleClipping) {
-                        int surfaceY = getSurfaceHeight(level, Mth.floor(cameraColumnX), Mth.floor(cameraColumnZ));
-
-                        double clip = clamp((topY - surfaceY) / verticalSpan);
-
-                        clipLeft = clip;
-                        clipRight = clip;
                     } else {
-                        double halfWidth = COLUMN_WIDTH * 0.5D;
-
-                        double topLeftX = topX - widthX * halfWidth;
-                        double topLeftZ = topZ - widthZ * halfWidth;
-
-                        double topRightX = topX + widthX * halfWidth;
-                        double topRightZ = topZ + widthZ * halfWidth;
-
                         clipLeft = getEdgeClipFraction(level, topLeftX, topLeftZ, topY, verticalSpan, driftX, driftZ);
                         clipRight = getEdgeClipFraction(level, topRightX, topRightZ, topY, verticalSpan, driftX, driftZ);
                     }
@@ -435,65 +487,90 @@ public final class ParadiseWeatherRenderer {
     // }
 
     private static double getEdgeClipFraction(ClientLevel level, double startX, double startZ, double topY, double verticalSpan, double driftX, double driftZ) {
-        double driftLength = Math.sqrt(driftX * driftX + driftZ * driftZ);
+        // Traverse every voxel crossed by the trajectory. A 3D DDA avoids the
+        // heightmap's assumption that all obstructions are below one surface,
+        // without oversampling the path at a fixed interval.
+        double deltaX = driftX;
+        double deltaY = -verticalSpan;
+        double deltaZ = driftZ;
 
-        int intervals = Math.max(1, (int) Math.ceil(driftLength / CLIP_SAMPLE_SPACING));
+        int blockX = Mth.floor(startX);
+        int blockY = Mth.floor(topY);
+        int blockZ = Mth.floor(startZ);
 
-        if (intersectsSurface(level, startX, startZ, topY, verticalSpan, driftX, driftZ, 0.0D)) {
-            return 0.0D;
-        }
+        int stepX = Double.compare(deltaX, 0.0D);
+        int stepY = Double.compare(deltaY, 0.0D);
+        int stepZ = Double.compare(deltaZ, 0.0D);
 
-        double previousProgress = 0.0D;
+        double tDeltaX = stepX == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0D / deltaX);
+        double tDeltaY = stepY == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0D / deltaY);
+        double tDeltaZ = stepZ == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0D / deltaZ);
 
-        for (int i = 1; i <= intervals; i++) {
-            double progress = i / (double) intervals;
+        double tMaxX = firstVoxelBoundary(startX, blockX, stepX, deltaX);
+        double tMaxY = firstVoxelBoundary(topY, blockY, stepY, deltaY);
+        double tMaxZ = firstVoxelBoundary(startZ, blockZ, stepZ, deltaZ);
 
-            if (intersectsSurface(level, startX, startZ, topY, verticalSpan, driftX, driftZ, progress)) {
-                double low = previousProgress;
-                double high = progress;
+        double progress = 0.0D;
 
-                for (int iteration = 0; iteration < CLIP_REFINEMENT_ITERATIONS; iteration++) {
-                    double middle = (low + high) * 0.5D;
-
-                    if (intersectsSurface(level, startX, startZ, topY, verticalSpan, driftX, driftZ, middle)) {
-                        high = middle;
-                    } else {
-                        low = middle;
-                    }
-                }
-
-                return high;
+        while (progress <= 1.0D) {
+            if (blockY < level.getMinBuildHeight()) {
+                return progress;
             }
 
-            previousProgress = progress;
+            if (blockY < level.getMaxBuildHeight()) {
+                LIGHT_POS.set(blockX, blockY, blockZ);
+                var state = level.getBlockState(LIGHT_POS);
+
+                if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
+                    return progress;
+                }
+            }
+
+            double nextProgress = Math.min(tMaxX, Math.min(tMaxY, tMaxZ));
+            if (nextProgress > 1.0D || Double.isInfinite(nextProgress)) {
+                break;
+            }
+
+            // Advance all tied axes together so corner crossings do not
+            // introduce order-dependent gaps in the traversal.
+            if (tMaxX <= nextProgress + 1.0E-10D) {
+                blockX += stepX;
+                tMaxX += tDeltaX;
+            }
+            if (tMaxY <= nextProgress + 1.0E-10D) {
+                blockY += stepY;
+                tMaxY += tDeltaY;
+            }
+            if (tMaxZ <= nextProgress + 1.0E-10D) {
+                blockZ += stepZ;
+                tMaxZ += tDeltaZ;
+            }
+
+            progress = nextProgress;
         }
 
         return 1.0D;
     }
 
-    private static boolean intersectsSurface(ClientLevel level, double startX, double startZ, double topY, double verticalSpan, double driftX, double driftZ, double progress) {
-        double sampleX = startX + driftX * progress;
-        double sampleZ = startZ + driftZ * progress;
-        double sampleY = topY - verticalSpan * progress;
+    private static double firstVoxelBoundary(double coordinate, int blockCoordinate, int step, double delta) {
+        if (step == 0) {
+            return Double.POSITIVE_INFINITY;
+        }
 
-        int surfaceY = getSurfaceHeight(level, Mth.floor(sampleX), Mth.floor(sampleZ));
-
-        return sampleY <= surfaceY;
+        double boundary = step > 0 ? blockCoordinate + 1.0D : blockCoordinate;
+        return (boundary - coordinate) / delta;
     }
 
     private static int getSurfaceHeight(ClientLevel level, int x, int z) {
         long key = BlockPos.asLong(x, 0, z);
-
-        int cachedHeight = ParadiseWeatherRenderer.HEIGHT_CACHE.get(key);
+        int cachedHeight = HEIGHT_CACHE.get(key);
 
         if (cachedHeight != HEIGHT_CACHE_MISS) {
             return cachedHeight;
         }
 
         int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-
-        ParadiseWeatherRenderer.HEIGHT_CACHE.put(key, height);
-
+        HEIGHT_CACHE.put(key, height);
         return height;
     }
 

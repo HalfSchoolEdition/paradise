@@ -87,6 +87,12 @@ public class ParadiseFabricClient implements ClientModInitializer {
                     DefaultVertexFormat.POSITION,
                     ModRenderTypes::setDigitalProjectionWeatherShader
             );
+
+            context.register(
+                    Paradise.identifier("weather_motion"),
+                    DefaultVertexFormat.PARTICLE,
+                    ModRenderTypes::setWeatherMotionShader
+            );
         });
 
         // Blocks

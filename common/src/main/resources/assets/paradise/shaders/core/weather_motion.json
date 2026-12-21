@@ -1,0 +1,26 @@
+{
+  "vertex": "paradise:weather_motion",
+  "fragment": "paradise:weather_motion",
+  "attributes": [
+    "Position",
+    "UV0",
+    "Color",
+    "UV2"
+  ],
+  "samplers": [
+    { "name": "Sampler0" },
+    { "name": "Sampler1" },
+    { "name": "Sampler2" }
+  ],
+  "uniforms": [
+    { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "CameraPosition", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+    { "name": "VolumeOrigin", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+    { "name": "VolumeSize", "type": "float", "count": 3, "values": [ 240.0, 96.0, 240.0 ] },
+    { "name": "SourceBlock", "type": "int", "count": 3, "values": [ -1000000, -1000000, -1000000 ] },
+    { "name": "FallDirection", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
+    { "name": "TopY", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "VerticalSpan", "type": "float", "count": 1, "values": [ 20.0 ] }
+  ]
+}

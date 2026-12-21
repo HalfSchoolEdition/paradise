@@ -144,6 +144,8 @@ public class ParadiseNeoforgeClient {
             event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_projection_sky"), DefaultVertexFormat.POSITION), ModRenderTypes::setDigitalProjectionSkyShader);
 
             event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("digital_projection_weather"), DefaultVertexFormat.POSITION), ModRenderTypes::setDigitalProjectionWeatherShader);
+
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), Paradise.identifier("weather_motion"), DefaultVertexFormat.PARTICLE), ModRenderTypes::setWeatherMotionShader);
         } catch (IOException e) {
             throw new RuntimeException("Failed to register Paradise shaders", e);
         }

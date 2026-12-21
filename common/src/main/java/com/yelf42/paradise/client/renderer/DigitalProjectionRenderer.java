@@ -219,15 +219,14 @@ public final class DigitalProjectionRenderer {
             weatherRenderTarget.bindWrite(true);
 
             // Capture weather render
-            ParadiseWeatherRenderer.render(
+            ParadiseWeatherRenderer.renderProjection(
                     lightTexture,
                     level,
                     frameContext.partialTick,
                     cameraPosition.x,
                     cameraPosition.y,
                     cameraPosition.z,
-                    weatherSettings,
-                    true
+                    weatherSettings
             );
         } finally {
             modelViewStack.popMatrix();

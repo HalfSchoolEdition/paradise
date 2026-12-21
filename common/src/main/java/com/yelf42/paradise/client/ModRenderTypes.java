@@ -254,6 +254,12 @@ public class ModRenderTypes extends RenderType {
         }
     }
 
+    public static ShaderInstance weatherMotionShader;
+
+    public static void setWeatherMotionShader(ShaderInstance shader) {
+        weatherMotionShader = shader;
+    }
+
     public static ShaderInstance digitalProjectionSkyShader;
     public static ShaderInstance digitalProjectionWeatherShader;
 
