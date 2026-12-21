@@ -11,7 +11,6 @@ uniform sampler3D Sampler1;
 uniform vec3 CameraPosition;
 uniform vec3 VolumeOrigin;
 uniform vec3 VolumeSize;
-uniform ivec2 VolumeOffset;
 uniform ivec3 SourceBlock;
 uniform vec2 FallDirection;
 uniform float TopY;
@@ -32,16 +31,7 @@ bool isBlockedVoxel(ivec3 voxel) {
     }
 
     if (all(equal(voxel, SourceBlock))) return false;
-
-    // The logical world-space volume is mapped onto a circular texture in X/Z.
-    // Keep the bounds check above in logical coordinates, then wrap only the
-    // physical texture coordinates.
-    ivec3 textureVoxel = ivec3(
-        (voxel.x + VolumeOffset.x) % int(VolumeSize.x),
-        voxel.y,
-        (voxel.z + VolumeOffset.y) % int(VolumeSize.z)
-    );
-    return texelFetch(Sampler1, textureVoxel, 0).r > 0.5;
+    return texelFetch(Sampler1, voxel, 0).r > 0.5;
 }
 
 // Returns the segment parameter at the first occupied voxel, or -1 when the
@@ -122,40 +112,28 @@ float traceFirstObstruction(vec3 startPosition, vec3 endPosition) {
 
 void main() {
     vec3 worldPosition = Position + CameraPosition;
-    // Side-face source columns begin at their individual face intersection.
-    // Color.g stores that edge's drop below the shared top plane (at most one
-    // block), so clipping and the lower endpoint use the same shortened ray.
-    float sourceDrop = Color.g;
-    float edgeTopY = TopY - sourceDrop;
-    float edgeVerticalSpan = max(0.0, VerticalSpan - sourceDrop);
-    float verticalDistance = clamp(edgeTopY - worldPosition.y, 0.0, edgeVerticalSpan);
+    float verticalDistance = clamp(TopY - worldPosition.y, 0.0, VerticalSpan);
     vec3 topPosition = vec3(
         worldPosition.x - FallDirection.x * verticalDistance,
-        edgeTopY,
+        TopY,
         worldPosition.z - FallDirection.y * verticalDistance
     );
 
-    // The CPU encodes the (possibly face-clipped) half-width in Color.r.
-    // Recover the shared column centre from this edge vertex, iterating the
-    // camera-facing basis so both edges converge on the same billboard plane.
+    // Match the CPU billboard basis: the quad width is perpendicular to the
+    // horizontal camera-to-rain-column direction, not radial around its source.
     bool isLeftVertex = UV0.x < 1.0;
-    float halfWidth = Color.r * 0.5;
-    vec2 edgeColumn = worldPosition.xz
+    vec2 cameraColumn = worldPosition.xz
         + FallDirection * (worldPosition.y - CameraPosition.y);
-    vec2 centerColumn = edgeColumn;
-    vec2 widthDirection = vec2(1.0, 0.0);
+    vec2 initialView = cameraColumn - CameraPosition.xz;
+    float initialViewLength = length(initialView);
+    vec2 initialWidth = initialViewLength > 1.0e-5
+        ? vec2(initialView.y, -initialView.x) / initialViewLength
+        : vec2(1.0, 0.0);
 
-    for (int iteration = 0; iteration < 4; ++iteration) {
-        vec2 view = centerColumn - CameraPosition.xz;
-        float viewLength = length(view);
-        widthDirection = viewLength > 1.0e-5
-            ? vec2(view.y, -view.x) / viewLength
-            : vec2(1.0, 0.0);
-        centerColumn = edgeColumn
-            + (isLeftVertex ? widthDirection : -widthDirection) * halfWidth;
-    }
-
-    vec2 viewDirection = centerColumn - CameraPosition.xz;
+    // The incoming vertex is already on one edge. Undo that half-width
+    // offset to recover the shared column centre before building its basis.
+    cameraColumn += (isLeftVertex ? initialWidth : -initialWidth) * 0.5;
+    vec2 viewDirection = cameraColumn - CameraPosition.xz;
     float viewLength = length(viewDirection);
     vec3 widthAxis = viewLength > 1.0e-5
         ? normalize(vec3(viewDirection.y, 0.0, -viewDirection.x))
@@ -163,12 +141,12 @@ void main() {
 
     // Trace both complete edge trajectories, rather than stopping each
     // vertex independently at its own current height.
-    vec3 rayEndOffset = vec3(FallDirection.x * edgeVerticalSpan,
-                             -edgeVerticalSpan,
-                             FallDirection.y * edgeVerticalSpan);
-    vec3 topCenter = topPosition + (isLeftVertex ? widthAxis : -widthAxis) * halfWidth;
-    vec3 leftTop = topCenter - widthAxis * halfWidth;
-    vec3 rightTop = topCenter + widthAxis * halfWidth;
+    vec3 rayEndOffset = vec3(FallDirection.x * VerticalSpan,
+                             -VerticalSpan,
+                             FallDirection.y * VerticalSpan);
+    vec3 topCenter = topPosition + (isLeftVertex ? widthAxis : -widthAxis) * 0.5;
+    vec3 leftTop = topCenter - widthAxis * 0.5;
+    vec3 rightTop = topCenter + widthAxis * 0.5;
     float leftHit = traceFirstObstruction(leftTop - VolumeOrigin,
                                           leftTop + rayEndOffset - VolumeOrigin);
     float rightHit = traceFirstObstruction(rightTop - VolumeOrigin,
@@ -181,7 +159,7 @@ void main() {
     if (leftHit + rightHit <= 1.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         texCoord0 = UV0;
-        vertexColor = vec4(1.0, 1.0, 1.0, Color.a);
+        vertexColor = Color;
         lightMapColor = vec2(UV2) / 256.0;
         return;
     }
@@ -189,18 +167,18 @@ void main() {
     float ownHit = isLeftVertex ? leftHit : rightHit;
     vec3 ownTop = isLeftVertex ? leftTop : rightTop;
 
-    if (verticalDistance / max(edgeVerticalSpan, 1.0e-6) > ownHit) {
+    if (verticalDistance / max(VerticalSpan, 1.0e-6) > ownHit) {
         // Stop the vertex at the first obstructed voxel, then pull it toward
         // the opposite edge. The opposite edge uses the mirrored displacement.
-        float safeHit = max(0.0, ownHit - 0.001 / max(edgeVerticalSpan, 1.0e-6));
+        float safeHit = max(0.0, ownHit - 0.001 / max(VerticalSpan, 1.0e-6));
         worldPosition = ownTop + rayEndOffset * safeHit;
-        float inward = 2.0 * halfWidth * (1.0 - ownHit);
+        float inward = 1.0 - ownHit;
         worldPosition += widthAxis * (isLeftVertex ? inward : -inward);
     }
 
     vec3 cameraRelativePosition = worldPosition - CameraPosition;
     gl_Position = ProjMat * ModelViewMat * vec4(cameraRelativePosition, 1.0);
     texCoord0 = UV0;
-    vertexColor = vec4(1.0, 1.0, 1.0, Color.a);
+    vertexColor = Color;
     lightMapColor = vec2(UV2) / 256.0;
 }
