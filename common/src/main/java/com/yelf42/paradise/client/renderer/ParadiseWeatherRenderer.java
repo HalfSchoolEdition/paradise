@@ -126,7 +126,7 @@ public final class ParadiseWeatherRenderer {
             double fallZ = fall.y();
 
             for (Direction face : Direction.values()) {
-                if (!DigitalSkyBlock.isFaceVisible(state, face)) continue;
+                if (!DigitalSkyBlock.isFaceExposed(state, level, source, face)) continue;
 
                 // Rain travels along (fallX, -1, fallZ). A face emits
                 // only when that direction points out through its outward normal.
