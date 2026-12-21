@@ -11,6 +11,7 @@ uniform sampler3D Sampler1;
 uniform vec3 CameraPosition;
 uniform vec3 VolumeOrigin;
 uniform vec3 VolumeSize;
+uniform ivec2 VolumeOffset;
 uniform ivec3 SourceBlock;
 uniform vec2 FallDirection;
 uniform float TopY;
@@ -31,7 +32,15 @@ bool isBlockedVoxel(ivec3 voxel) {
     }
 
     if (all(equal(voxel, SourceBlock))) return false;
-    return texelFetch(Sampler1, voxel, 0).r > 0.5;
+
+    // The logical world window moves while the physical 3D texture remains
+    // fixed. Translate logical X/Z coordinates into the ring-buffer slots.
+    ivec3 textureVoxel = ivec3(
+        (voxel.x + VolumeOffset.x) % int(VolumeSize.x),
+        voxel.y,
+        (voxel.z + VolumeOffset.y) % int(VolumeSize.z)
+    );
+    return texelFetch(Sampler1, textureVoxel, 0).r > 0.5;
 }
 
 // Returns the segment parameter at the first occupied voxel, or -1 when the

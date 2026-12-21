@@ -318,6 +318,10 @@ public final class ParadiseWeatherRenderer {
                         WeatherObstructionTexture.height(),
                         WeatherObstructionTexture.width()
                 );
+                shader.getUniform("VolumeOffset").set(
+                        WeatherObstructionTexture.textureOffsetX(),
+                        WeatherObstructionTexture.textureOffsetZ()
+                );
                 shader.getUniform("FallDirection").set((float) fallX, (float) fallZ);
                 shader.getUniform("TopY").set((float) topY);
                 shader.getUniform("VerticalSpan").set((float) verticalSpan);
