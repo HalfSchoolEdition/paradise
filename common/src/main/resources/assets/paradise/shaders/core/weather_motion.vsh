@@ -145,7 +145,7 @@ void main() {
 
     // Each edge moves inward by the amount of its blocked travel. If the
     // resulting edges meet or cross, every vertex rejects the whole quad.
-    if (leftHit + rightHit <= 1.0e-4) {
+    if (leftHit + rightHit <= 1.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         texCoord0 = UV0;
         vertexColor = Color;
