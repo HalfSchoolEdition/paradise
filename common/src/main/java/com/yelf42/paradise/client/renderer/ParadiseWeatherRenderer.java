@@ -9,6 +9,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yelf42.paradise.client.ModRenderTypes;
+import com.yelf42.paradise.blocks.DigitalSkyBlock;
+import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
+import com.yelf42.paradise.dimensions.settings.VisualSettings;
 import com.yelf42.paradise.dimensions.settings.Vec2f;
 import com.yelf42.paradise.dimensions.settings.WeatherSettings;
 
@@ -21,6 +24,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.Camera;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
@@ -41,7 +45,7 @@ public final class ParadiseWeatherRenderer {
 
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
         renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, false,
-                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null);
+                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null);
     }
 
     public static void renderProjection(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
@@ -64,8 +68,109 @@ public final class ParadiseWeatherRenderer {
                                         double cameraX, double cameraY, double cameraZ,
                                         WeatherSettings settings, BlockPos sourceBlock,
                                         double sourceTopY, double verticalSpan) {
+        renderProjection(lightTexture, level, partialTick, cameraX, cameraY, cameraZ,
+                settings, sourceBlock, null, sourceTopY, verticalSpan);
+    }
+
+    /**
+     * Renders a source from the centre of one exposed Digital Sky face.
+     * The face position is the origin of the rain field; the source block is
+     * excluded from obstruction tests so its own volume does not stop leakage.
+     */
+    public static void renderProjection(LightTexture lightTexture, ClientLevel level, float partialTick,
+                                        double cameraX, double cameraY, double cameraZ,
+                                        WeatherSettings settings, BlockPos sourceBlock, Direction sourceFace,
+                                        double sourceTopY, double verticalSpan) {
         renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, true,
-                sourceTopY, verticalSpan, sourceBlock);
+                sourceTopY, verticalSpan, sourceBlock, sourceFace);
+    }
+
+    /**
+     * Emits weather from every cached Digital Sky source whose exposed face
+     * points into the configured precipitation direction and whose trajectory
+     * can reach the current render region.
+     */
+    public static void renderSkyBlockLeakage(LightTexture lightTexture, ClientLevel level, float partialTick,
+                                             double cameraX, double cameraY, double cameraZ) {
+        WeatherObstructionTexture.bind(level, cameraX, cameraZ);
+
+        double bottomY = cameraY - RENDER_RADIUS;
+        for (BlockPos source : WeatherObstructionTexture.skyBlocks()) {
+            var state = level.getBlockState(source);
+            if (!(state.getBlock() instanceof DigitalSkyBlock)) continue;
+
+            VisualSettings visual = ParadiseVisualSettingsManager.getVisualSettings(level, source);
+            if (visual == null) continue;
+            WeatherSettings weather = visual.weatherSettings().orElse(null);
+            if (weather == null || weather.type().getTexture() == null) continue;
+
+            Vec2f fall = weather.fallDirection();
+            double fallX = fall.x();
+            double fallZ = fall.y();
+
+            boolean emittedSource = false;
+            for (Direction face : Direction.values()) {
+                if (!DigitalSkyBlock.isFaceVisible(state, face)) continue;
+
+                // Rain travels along (fallX, -1, fallZ). Only faces whose
+                // outward normal opposes that vector can emit precipitation.
+                double facing = face.getStepX() * fallX
+                        - face.getStepY()
+                        + face.getStepZ() * fallZ;
+                if (facing >= -1.0e-5D) continue;
+
+                double sourceX = source.getX() + 0.5D + face.getStepX() * 0.5D;
+                double sourceY = source.getY() + 0.5D + face.getStepY() * 0.5D;
+                double sourceZ = source.getZ() + 0.5D + face.getStepZ() * 0.5D;
+                if (sourceY <= bottomY + 0.05D) continue;
+
+                double span = sourceY - bottomY;
+                double endX = sourceX + fallX * span;
+                double endZ = sourceZ + fallZ * span;
+                if (!segmentIntersectsRenderRegion(sourceX, sourceY, sourceZ,
+                        endX, bottomY, endZ, cameraX, cameraY, cameraZ)) continue;
+
+                renderProjection(lightTexture, level, partialTick, cameraX, cameraY, cameraZ,
+                        weather, source, face, sourceY, span);
+                emittedSource = true;
+            }
+
+            // A source with no visible, directionally eligible face is fully
+            // occluded for this weather direction and never reaches rendering.
+        }
+    }
+
+    private static boolean segmentIntersectsRenderRegion(double x0, double y0, double z0,
+                                                          double x1, double y1, double z1,
+                                                          double cameraX, double cameraY, double cameraZ) {
+        // The rain lattice extends RENDER_RADIUS around its centreline, so
+        // sources outside the camera cube can still contribute to its edges.
+        double minX = cameraX - 2.0D * RENDER_RADIUS;
+        double maxX = cameraX + 2.0D * RENDER_RADIUS;
+        double minY = cameraY - RENDER_RADIUS;
+        double maxY = cameraY + RENDER_RADIUS;
+        double minZ = cameraZ - 2.0D * RENDER_RADIUS;
+        double maxZ = cameraZ + 2.0D * RENDER_RADIUS;
+
+        double[] interval = {0.0D, 1.0D};
+        return clipSegmentAxis(x0, x1 - x0, minX, maxX, interval)
+                && clipSegmentAxis(y0, y1 - y0, minY, maxY, interval)
+                && clipSegmentAxis(z0, z1 - z0, minZ, maxZ, interval);
+    }
+
+    private static boolean clipSegmentAxis(double origin, double delta,
+                                           double minimum, double maximum, double[] interval) {
+        if (Math.abs(delta) < 1.0e-9D) return origin >= minimum && origin <= maximum;
+        double first = (minimum - origin) / delta;
+        double second = (maximum - origin) / delta;
+        if (first > second) {
+            double swap = first;
+            first = second;
+            second = swap;
+        }
+        interval[0] = Math.max(interval[0], first);
+        interval[1] = Math.min(interval[1], second);
+        return interval[0] <= interval[1];
     }
 
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings, boolean isProjection) {
@@ -76,7 +181,8 @@ public final class ParadiseWeatherRenderer {
     private static void renderInternal(LightTexture lightTexture, ClientLevel level, float partialTick,
                                        double cameraX, double cameraY, double cameraZ,
                                        WeatherSettings settings, boolean isProjection,
-                                       double topY, double verticalSpan, BlockPos sourceBlock) {
+                                       double topY, double verticalSpan, BlockPos sourceBlock,
+                                       Direction sourceFace) {
         if (settings.type().getTexture() == null) return;
 
         Vec2f fallDirection = settings.fallDirection();
@@ -89,8 +195,10 @@ public final class ParadiseWeatherRenderer {
         double uvDriftY = uvDrift.y();
         double fallSpeed = settings.fallSpeed();
 
-        double fieldCenterX = sourceBlock == null ? cameraX : sourceBlock.getX() + 0.5D;
-        double fieldCenterZ = sourceBlock == null ? cameraZ : sourceBlock.getZ() + 0.5D;
+        double fieldCenterX = sourceBlock == null ? cameraX
+                : sourceBlock.getX() + 0.5D + (sourceFace == null ? 0.0D : sourceFace.getStepX() * 0.5D);
+        double fieldCenterZ = sourceBlock == null ? cameraZ
+                : sourceBlock.getZ() + 0.5D + (sourceFace == null ? 0.0D : sourceFace.getStepZ() * 0.5D);
         double fieldHeight = sourceBlock == null ? cameraY : topY;
         int centerX = Mth.floor(fieldCenterX + fallX * fieldHeight);
         int centerZ = Mth.floor(fieldCenterZ + fallZ * fieldHeight);
