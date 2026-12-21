@@ -90,9 +90,9 @@ public final class ParadiseWeatherRenderer {
     }
 
     /**
-     * Renders a source from the centre of one exposed Digital Sky face.
-     * The face position is the origin of the rain field; the source block is
-     * excluded from obstruction tests so its own volume does not stop leakage.
+     * Renders a source from one exposed Digital Sky face. The face normal is
+     * passed to the shader so each trajectory begins just outside the block;
+     * trajectories directed back into the source are then occluded normally.
      */
     public static void renderProjection(LightTexture lightTexture, ClientLevel level, float partialTick,
                                         double cameraX, double cameraY, double cameraZ,
@@ -312,10 +312,10 @@ public final class ParadiseWeatherRenderer {
                 shader.getUniform("FallDirection").set((float) fallX, (float) fallZ);
                 shader.getUniform("TopY").set((float) topY);
                 shader.getUniform("VerticalSpan").set((float) verticalSpan);
-                shader.getUniform("SourceBlock").set(
-                        sourceBlock == null ? -1000000 : sourceBlock.getX() - (int) WeatherObstructionTexture.originX(),
-                        sourceBlock == null ? -1000000 : sourceBlock.getY() - (int) WeatherObstructionTexture.originY(),
-                        sourceBlock == null ? -1000000 : sourceBlock.getZ() - (int) WeatherObstructionTexture.originZ()
+                shader.getUniform("SourceFaceNormal").set(
+                        sourceFace == null ? 0.0F : (float) sourceFace.getStepX(),
+                        sourceFace == null ? 0.0F : (float) sourceFace.getStepY(),
+                        sourceFace == null ? 0.0F : (float) sourceFace.getStepZ()
                 );
             } else {
                 RenderSystem.setShader(GameRenderer::getParticleShader);
