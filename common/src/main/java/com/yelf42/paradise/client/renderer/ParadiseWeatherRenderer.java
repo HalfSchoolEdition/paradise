@@ -361,7 +361,15 @@ public final class ParadiseWeatherRenderer {
                     double widthX;
                     double widthZ;
 
-                    if (viewDistance > 0.001D) {
+                    if (sourceFace == Direction.EAST || sourceFace == Direction.WEST) {
+                        // Keep the whole rain sheet on the emitting X face.
+                        widthX = 0.0D;
+                        widthZ = 1.0D;
+                    } else if (sourceFace == Direction.NORTH || sourceFace == Direction.SOUTH) {
+                        // Keep the whole rain sheet on the emitting Z face.
+                        widthX = 1.0D;
+                        widthZ = 0.0D;
+                    } else if (viewDistance > 0.001D) {
                         widthX = viewZ / viewDistance;
                         widthZ = -viewX / viewDistance;
                     } else {
