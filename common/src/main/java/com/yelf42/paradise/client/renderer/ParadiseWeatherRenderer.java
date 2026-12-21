@@ -45,7 +45,7 @@ public final class ParadiseWeatherRenderer {
 
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
         renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, false,
-                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null);
+                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null, false);
     }
 
     public static void renderProjection(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
@@ -82,7 +82,7 @@ public final class ParadiseWeatherRenderer {
                                         WeatherSettings settings, BlockPos sourceBlock, Direction sourceFace,
                                         double sourceTopY, double verticalSpan) {
         renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, true,
-                sourceTopY, verticalSpan, sourceBlock, sourceFace);
+                sourceTopY, verticalSpan, sourceBlock, sourceFace, false);
     }
 
     /**
@@ -129,8 +129,8 @@ public final class ParadiseWeatherRenderer {
                 if (!segmentIntersectsRenderRegion(sourceX, sourceY, sourceZ,
                         endX, bottomY, endZ, cameraX, cameraY, cameraZ)) continue;
 
-                renderProjection(lightTexture, level, partialTick, cameraX, cameraY, cameraZ,
-                        weather, source, face, sourceY, span);
+                renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ,
+                        weather, true, sourceY, span, source, face, true);
             }
 
             // A source with no visible, directionally eligible face is fully
@@ -180,7 +180,7 @@ public final class ParadiseWeatherRenderer {
                                        double cameraX, double cameraY, double cameraZ,
                                        WeatherSettings settings, boolean isProjection,
                                        double topY, double verticalSpan, BlockPos sourceBlock,
-                                       Direction sourceFace) {
+                                       Direction sourceFace, boolean obstructionAlreadyBound) {
         if (settings.type().getTexture() == null) return;
 
         Vec2f fallDirection = settings.fallDirection();
@@ -237,7 +237,9 @@ public final class ParadiseWeatherRenderer {
 
             if (isProjection) {
                 RenderSystem.setShader(() -> ModRenderTypes.weatherMotionShader);
-                WeatherObstructionTexture.bind(level, cameraX, cameraZ);
+                if (!obstructionAlreadyBound) {
+                    WeatherObstructionTexture.bind(level, cameraX, cameraZ);
+                }
 
                 ShaderInstance shader = ModRenderTypes.weatherMotionShader;
                 shader.getUniform("CameraPosition").set((float) cameraX, (float) cameraY, (float) cameraZ);
