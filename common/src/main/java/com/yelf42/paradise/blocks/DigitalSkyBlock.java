@@ -73,6 +73,20 @@ public class DigitalSkyBlock extends BaseEntityBlock {
         return (state.getValue(VISIBLE_FACES) & directionToFaceBit(direction)) != 0;
     }
 
+    /**
+     * Checks whether a face is currently exposed to the world.
+     *
+     * The VISIBLE_FACES state bits are maintained by neighbour updates, but
+     * they are not a reliable runtime source of truth: blocks introduced by
+     * chunk generation, structure placement, or state synchronization can
+     * reach the client before those cached bits have been populated. Weather
+     * emission must use the live neighbour state instead of silently treating
+     * a zero bitmask as a completely sealed source.
+     */
+    public static boolean isFaceExposed(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return testFaceVisibility(state, level, pos, direction);
+    }
+
     private static BlockState setFaceVisible(BlockState state, Direction direction, boolean visible) {
         int mask = state.getValue(VISIBLE_FACES);
         int bit = directionToFaceBit(direction);
