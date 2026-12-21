@@ -155,51 +155,62 @@ void main() {
         widthAxis = vec3(1.0, 0.0, 0.0);
     }
 
-    vec3 rayEndOffset = vec3(
-        FallDirection.x * VerticalSpan,
-        -VerticalSpan,
-        FallDirection.y * VerticalSpan
-    );
-
-    // The current vertex's reconstructed top point is its own trajectory
-    // origin. Trace that vertex's complete path through every crossed voxel.
-    // Offset source-face paths just outside the face so inward wind hits the
-    // source block while outward/tangent wind can escape.
-    vec3 traceStartOffset = SourceFaceNormal * 0.001;
-    vec3 ownTraceStart = topPosition + traceStartOffset;
-    float ownHit = traceFirstObstruction(
-        ownTraceStart - VolumeOrigin,
-        ownTraceStart + rayEndOffset - VolumeOrigin
-    );
-    if (ownHit < 0.0) ownHit = 1.0;
-
-    // Also trace the opposite edge to determine whether the two inward
-    // displacements consume the whole quad. This test is identical for all
-    // four vertices, so a collapsed quad is rejected consistently.
-    vec3 oppositeTop = topPosition + (isLeftVertex ? widthAxis : -widthAxis);
-    vec3 oppositeTraceStart = oppositeTop + traceStartOffset;
-    float oppositeHit = traceFirstObstruction(
-        oppositeTraceStart - VolumeOrigin,
-        oppositeTraceStart + rayEndOffset - VolumeOrigin
-    );
-    if (oppositeHit < 0.0) oppositeHit = 1.0;
-
-    if (ownHit + oppositeHit <= 1.0) {
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        texCoord0 = UV0;
-        vertexColor = Color;
-        lightMapColor = vec2(UV2) / 256.0;
-        return;
-    }
-
+    // Every corner is clipped along its own actual source-to-vertex segment.
+    // In particular, the top corners have a zero-length path while the bottom
+    // corners trace the complete projected rain trajectory.
     float vertexProgress = verticalDistance / max(VerticalSpan, 1.0e-6);
-    if (vertexProgress > ownHit) {
-        // Clamp this vertex to its first obstructed voxel, then move it
-        // inward: left vertices move right and right vertices move left.
-        float safeHit = max(0.0, ownHit - 0.001 / max(VerticalSpan, 1.0e-6));
-        worldPosition = topPosition + rayEndOffset * safeHit;
-        float inwardDistance = 1.0 - ownHit;
-        worldPosition += widthAxis * (isLeftVertex ? inwardDistance : -inwardDistance);
+    float ownHit = 1.0;
+    float oppositeHit = 1.0;
+
+    if (vertexProgress > 1.0e-5) {
+        // Start just outside a source face. This lets wind directed back into
+        // the emitting block hit that block, without treating the face itself
+        // as an obstruction for outward-moving rain.
+        vec3 traceStartOffset = SourceFaceNormal * 0.001;
+        vec3 ownTraceStart = topPosition + traceStartOffset;
+        vec3 ownTraceEnd = worldPosition + traceStartOffset;
+
+        ownHit = traceFirstObstruction(
+            ownTraceStart - VolumeOrigin,
+            ownTraceEnd - VolumeOrigin
+        );
+        if (ownHit < 0.0) ownHit = 1.0;
+
+        // Trace the corresponding corner on the opposite side as well. This
+        // lets every invocation make the same whole-quad collapse decision.
+        float oppositeSign = isLeftVertex ? 1.0 : -1.0;
+        vec3 oppositeTop = topPosition + widthAxis * oppositeSign;
+        vec3 oppositePosition = worldPosition + widthAxis * oppositeSign;
+        vec3 oppositeTraceStart = oppositeTop + traceStartOffset;
+        vec3 oppositeTraceEnd = oppositePosition + traceStartOffset;
+
+        oppositeHit = traceFirstObstruction(
+            oppositeTraceStart - VolumeOrigin,
+            oppositeTraceEnd - VolumeOrigin
+        );
+        if (oppositeHit < 0.0) oppositeHit = 1.0;
+
+        // Each blocked corner moves inward by the fraction of its own path
+        // that lies beyond the first obstructed voxel. If the two insets meet,
+        // the quad has collapsed and all four vertices are sent off-screen.
+        float ownInset = (1.0 - ownHit) * vertexProgress;
+        float oppositeInset = (1.0 - oppositeHit) * vertexProgress;
+        if (ownInset + oppositeInset >= 1.0) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            texCoord0 = UV0;
+            vertexColor = Color;
+            lightMapColor = vec2(UV2) / 256.0;
+            return;
+        }
+
+        if (ownHit < 1.0) {
+            // Stop this vertex at its own first obstructed voxel, then push it
+            // toward the interior of the quad (left -> right, right -> left).
+            float safeHit = max(0.0, ownHit - 0.001 / max(vertexProgress, 1.0e-6));
+            worldPosition = mix(topPosition, worldPosition, safeHit);
+            float inwardDistance = (1.0 - ownHit) * vertexProgress;
+            worldPosition += widthAxis * (isLeftVertex ? inwardDistance : -inwardDistance);
+        }
     }
 
     vec3 cameraRelativePosition = worldPosition - CameraPosition;
