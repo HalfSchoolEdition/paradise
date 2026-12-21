@@ -128,12 +128,12 @@ public final class ParadiseWeatherRenderer {
             for (Direction face : Direction.values()) {
                 if (!DigitalSkyBlock.isFaceVisible(state, face)) continue;
 
-                // Rain travels along (fallX, -1, fallZ). Only faces whose
-                // outward normal opposes that vector can emit precipitation.
+                // Rain travels along (fallX, -1, fallZ). A face emits
+                // only when that direction points out through its outward normal.
                 double facing = face.getStepX() * fallX
                         - face.getStepY()
                         + face.getStepZ() * fallZ;
-                if (facing >= -1.0e-5D) continue;
+                if (facing <= 1.0e-5D) continue;
 
                 double sourceX = source.getX() + 0.5D + face.getStepX() * 0.5D;
                 double sourceY = source.getY() + 0.5D + face.getStepY() * 0.5D;
@@ -152,6 +152,54 @@ public final class ParadiseWeatherRenderer {
 
             // A source with no visible, directionally eligible face is fully
             // occluded for this weather direction and never reaches rendering.
+        }
+    }
+
+    private static boolean trajectoryIntersectsSourceFace(double topX, double topY, double topZ,
+                                                               double fallX, double fallZ, double verticalSpan,
+                                                               BlockPos source, Direction face) {
+        final double epsilon = 1.0e-4D;
+        double drop;
+        double hitX;
+        double hitY;
+        double hitZ;
+
+        switch (face) {
+            case UP, DOWN -> {
+                double faceY = source.getY() + (face == Direction.UP ? 1.0D : 0.0D);
+                drop = topY - faceY;
+                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
+                hitX = topX + fallX * drop;
+                hitY = faceY;
+                hitZ = topZ + fallZ * drop;
+                return hitX >= source.getX() - epsilon && hitX <= source.getX() + 1.0D + epsilon
+                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon;
+            }
+            case EAST, WEST -> {
+                if (Math.abs(fallX) < 1.0e-8D) return false;
+                double faceX = source.getX() + (face == Direction.EAST ? 1.0D : 0.0D);
+                drop = (faceX - topX) / fallX;
+                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
+                hitX = faceX;
+                hitY = topY - drop;
+                hitZ = topZ + fallZ * drop;
+                return hitY >= source.getY() - epsilon && hitY <= source.getY() + 1.0D + epsilon
+                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon;
+            }
+            case NORTH, SOUTH -> {
+                if (Math.abs(fallZ) < 1.0e-8D) return false;
+                double faceZ = source.getZ() + (face == Direction.SOUTH ? 1.0D : 0.0D);
+                drop = (faceZ - topZ) / fallZ;
+                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
+                hitX = topX + fallX * drop;
+                hitY = topY - drop;
+                hitZ = faceZ;
+                return hitX >= source.getX() - epsilon && hitX <= source.getX() + 1.0D + epsilon
+                        && hitY >= source.getY() - epsilon && hitY <= source.getY() + 1.0D + epsilon;
+            }
+            default -> {
+                return false;
+            }
         }
     }
 
@@ -299,8 +347,14 @@ public final class ParadiseWeatherRenderer {
                     double referenceColumnZ = sourceBlock == null ? cameraColumnZ : columnZ - fallZ * topY;
                     double relativeX = referenceColumnX - fieldCenterX;
                     double relativeZ = referenceColumnZ - fieldCenterZ;
-
                     double distance = Math.sqrt(relativeX * relativeX + relativeZ * relativeZ);
+
+                    // Rain quads are billboards: their width axis is tangent
+                    // to the camera-to-column direction, not radial around the
+                    // Digital Sky source.
+                    double viewX = cameraColumnX - cameraX;
+                    double viewZ = cameraColumnZ - cameraZ;
+                    double viewDistance = Math.sqrt(viewX * viewX + viewZ * viewZ);
 
                     double distanceRatio = distance / RENDER_RADIUS;
                     double alpha = (1.0D - distanceRatio * distanceRatio) * 0.5D + 0.5D;
@@ -316,9 +370,9 @@ public final class ParadiseWeatherRenderer {
                     double widthX;
                     double widthZ;
 
-                    if (distance > 0.001D) {
-                        widthX = relativeZ / distance;
-                        widthZ = -relativeX / distance;
+                    if (viewDistance > 0.001D) {
+                        widthX = viewZ / viewDistance;
+                        widthZ = -viewX / viewDistance;
                     } else {
                         widthX = 1.0D;
                         widthZ = 0.0D;
@@ -326,6 +380,16 @@ public final class ParadiseWeatherRenderer {
 
                     double topX = columnX - fallX * topY;
                     double topZ = columnZ - fallZ * topY;
+
+                    // For a leakage source, keep only trajectories that
+                    // actually pass through this particular one-block face.
+                    // This prevents the source's 20-block weather field from
+                    // appearing as a circular/radial emitter around the block.
+                    if (sourceBlock != null && sourceFace != null
+                            && !trajectoryIntersectsSourceFace(topX, topY, topZ,
+                                    fallX, fallZ, verticalSpan, sourceBlock, sourceFace)) {
+                        continue;
+                    }
 
                     double clipLeft;
                     double clipRight;
