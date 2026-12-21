@@ -43,7 +43,24 @@ public final class ParadiseWeatherRenderer {
         HEIGHT_CACHE.defaultReturnValue(HEIGHT_CACHE_MISS);
     }
 
-    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
+    /**
+     * Main world-weather entry point. Renders dimension weather, then any
+     * Digital Sky leakage sources using the same frame and obstruction volume.
+     */
+    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick,
+                              double cameraX, double cameraY, double cameraZ, VisualSettings visualSettings) {
+        visualSettings.weatherSettings().ifPresent(settings ->
+                renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, false,
+                        cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null, false));
+
+        renderSkyBlockLeakage(lightTexture, level, partialTick, cameraX, cameraY, cameraZ);
+    }
+
+    /**
+     * Lower-level entry point for rendering a single weather configuration.
+     */
+    public static void render(LightTexture lightTexture, ClientLevel level, float partialTick,
+                              double cameraX, double cameraY, double cameraZ, WeatherSettings settings) {
         renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, false,
                 cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null, false);
     }
@@ -90,7 +107,7 @@ public final class ParadiseWeatherRenderer {
      * points into the configured precipitation direction and whose trajectory
      * can reach the current render region.
      */
-    public static void renderSkyBlockLeakage(LightTexture lightTexture, ClientLevel level, float partialTick,
+    private static void renderSkyBlockLeakage(LightTexture lightTexture, ClientLevel level, float partialTick,
                                              double cameraX, double cameraY, double cameraZ) {
         WeatherObstructionTexture.bind(level, cameraX, cameraZ);
 
