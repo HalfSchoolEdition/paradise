@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -36,7 +37,7 @@ public final class WeatherObstructionTexture {
     private static final int WIDTH = CHUNK_DIAMETER * 16;
 
     private static final Map<Long, ChunkSnapshot> CHUNKS = new HashMap<>();
-    private static final Set<Long> DIRTY_CHUNKS = new HashSet<>();
+    private static final Set<Long> DIRTY_CHUNKS = ConcurrentHashMap.newKeySet();
     private static final Set<Long> INITIALIZED_EMPTY_CHUNKS = new HashSet<>();
     private static final Set<BlockPos> SKY_BLOCKS = new HashSet<>();
 

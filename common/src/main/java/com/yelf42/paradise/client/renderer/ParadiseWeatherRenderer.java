@@ -155,6 +155,37 @@ public final class ParadiseWeatherRenderer {
         }
     }
 
+    private static double getSourceFaceHalfWidth(double topX, double topY, double topZ,
+                                                   double fallX, double fallZ, double verticalSpan,
+                                                   BlockPos source, Direction face,
+                                                   double widthX, double widthZ, double maximum) {
+        double low = 0.0D;
+        double high = maximum;
+
+        // The face intersection is linear in the billboard half-width. A
+        // short binary search finds the widest strip whose two edge paths
+        // still pass through this one-block face.
+        for (int i = 0; i < 12; i++) {
+            double candidate = (low + high) * 0.5D;
+            boolean leftFits = trajectoryIntersectsSourceFace(
+                    topX - widthX * candidate, topY, topZ - widthZ * candidate,
+                    fallX, fallZ, verticalSpan, source, face
+            );
+            boolean rightFits = trajectoryIntersectsSourceFace(
+                    topX + widthX * candidate, topY, topZ + widthZ * candidate,
+                    fallX, fallZ, verticalSpan, source, face
+            );
+
+            if (leftFits && rightFits) {
+                low = candidate;
+            } else {
+                high = candidate;
+            }
+        }
+
+        return low;
+    }
+
     private static boolean trajectoryIntersectsSourceFace(double topX, double topY, double topZ,
                                                                double fallX, double fallZ, double verticalSpan,
                                                                BlockPos source, Direction face) {
@@ -395,10 +426,21 @@ public final class ParadiseWeatherRenderer {
                         continue;
                     }
 
+                    double halfWidth = COLUMN_WIDTH * 0.5D;
+                    if (sourceBlock != null && sourceFace != null) {
+                        // Keep the entire billboard inside the actual source
+                        // opening. Testing only its centreline let the fixed
+                        // one-block-wide quad extend beyond the face, making
+                        // the source look like a radial emitter.
+                        halfWidth = getSourceFaceHalfWidth(
+                                topX, topY, topZ, fallX, fallZ, verticalSpan,
+                                sourceBlock, sourceFace, widthX, widthZ, halfWidth
+                        );
+                        if (halfWidth <= 0.001D) continue;
+                    }
+
                     double clipLeft;
                     double clipRight;
-
-                    double halfWidth = COLUMN_WIDTH * 0.5D;
 
                     double topLeftX = topX - widthX * halfWidth;
                     double topLeftZ = topZ - widthZ * halfWidth;
@@ -445,7 +487,7 @@ public final class ParadiseWeatherRenderer {
                         builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
                     }
 
-                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthZ, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight);
+                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthZ, halfWidth, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight);
                 }
             }
 
@@ -769,8 +811,8 @@ public final class ParadiseWeatherRenderer {
         return height;
     }
 
-    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthZ, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight) {
-        double halfWidth = COLUMN_WIDTH * 0.5D;
+    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthZ, double halfWidth, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight) {
+        float widthScale = (float) (halfWidth / (COLUMN_WIDTH * 0.5D));
 
         double topLeftX = topX - widthX * halfWidth;
         double topLeftZ = topZ - widthZ * halfWidth;
@@ -791,20 +833,25 @@ public final class ParadiseWeatherRenderer {
         double vBottomRight = bottomRightY * UV_SCALE + vOffset;
 
         // Top-left
-        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTop, alpha, packedLight);
+        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTop, alpha, packedLight, widthScale);
 
         // Top-right
-        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTop, alpha, packedLight);
+        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTop, alpha, packedLight, widthScale);
 
         // Bottom-right
         addVertex(builder, bottomRightX - cameraX, bottomRightY - cameraY, bottomRightZ - cameraZ, 1.0D + uOffset, vBottomRight, alpha, packedLight);
 
         // Bottom-left
-        addVertex(builder, bottomLeftX - cameraX, bottomLeftY - cameraY, bottomLeftZ - cameraZ, uOffset, vBottomLeft, alpha, packedLight);
+        addVertex(builder, bottomLeftX - cameraX, bottomLeftY - cameraY, bottomLeftZ - cameraZ, uOffset, vBottomLeft, alpha, packedLight, widthScale);
     }
 
-    private static void addVertex(BufferBuilder builder, double x, double y, double z, double u, double v, int alpha, int packedLight) {
-        builder.addVertex((float) x, (float) y, (float) z).setUv((float) u, (float) v).setColor(255, 255, 255, alpha).setLight(packedLight);
+    private static void addVertex(BufferBuilder builder, double x, double y, double z,
+                                  double u, double v, int alpha, int packedLight, float widthScale) {
+        // The motion shader reads the red channel as a per-quad half-width
+        // multiplier, then restores white vertex colour for the weather texture.
+        int encodedWidth = Mth.clamp(Math.round(widthScale * 255.0F), 1, 255);
+        builder.addVertex((float) x, (float) y, (float) z).setUv((float) u, (float) v)
+                .setColor(encodedWidth, encodedWidth, encodedWidth, alpha).setLight(packedLight);
     }
 
     private static double hash01(int x, int z, int salt) {
