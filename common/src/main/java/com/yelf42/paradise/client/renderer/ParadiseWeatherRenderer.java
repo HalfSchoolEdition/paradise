@@ -136,7 +136,12 @@ public final class ParadiseWeatherRenderer {
                 if (facing <= 1.0e-5D) continue;
 
                 double sourceX = source.getX() + 0.5D + face.getStepX() * 0.5D;
-                double sourceY = source.getY() + 0.5D + face.getStepY() * 0.5D;
+                // Side-face rain is defined from the top of the block so
+                // trajectories can intersect the full one-block-tall opening.
+                // The underside starts at its actual lower face.
+                double sourceY = face.getAxis() == Direction.Axis.Y
+                        ? source.getY() + (face == Direction.UP ? 1.0D : 0.0D)
+                        : source.getY() + 1.0D;
                 double sourceZ = source.getZ() + 0.5D + face.getStepZ() * 0.5D;
                 if (sourceY <= bottomY + 0.05D) continue;
 
@@ -183,7 +188,7 @@ public final class ParadiseWeatherRenderer {
             }
         }
 
-        return low;
+        return Math.max(0.0D, low - 0.001D);
     }
 
     private static boolean trajectoryIntersectsSourceFace(double topX, double topY, double topZ,
