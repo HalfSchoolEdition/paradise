@@ -210,7 +210,9 @@ public final class ParadiseWeatherRenderer {
 
         int depthFn = GL11.GL_LEQUAL;
         if (isProjection) {
-            depthFn = GL11.GL_GREATER;
+            // Captured digital-sky weather is composited behind the block face;
+            // world-space leakage is ordinary visible weather in front of terrain.
+            depthFn = sourceBlock == null ? GL11.GL_GREATER : GL11.GL_LEQUAL;
         }
 
         HEIGHT_CACHE.clear();
