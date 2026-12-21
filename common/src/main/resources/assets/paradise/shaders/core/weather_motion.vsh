@@ -126,9 +126,12 @@ void main() {
         worldPosition.z - FallDirection.y * verticalDistance
     );
 
-    // Match the CPU billboard basis: the quad width is perpendicular to the
-    // horizontal camera-to-rain-column direction, not radial around its source.
+    // UV0.x encodes the side of the quad: left U is in [0, 1), right U
+    // is in [1, 2). Recover the side so each vertex can trace its own path.
     bool isLeftVertex = UV0.x < 1.0;
+
+    // Reconstruct the same width axis used to build the CPU quad. Side-face
+    // leakage uses the face tangent; ordinary weather remains camera-facing.
     vec2 cameraColumn = worldPosition.xz
         + FallDirection * (worldPosition.y - CameraPosition.y);
     vec2 initialView = cameraColumn - CameraPosition.xz;
@@ -137,45 +140,47 @@ void main() {
         ? vec2(initialView.y, -initialView.x) / initialViewLength
         : vec2(1.0, 0.0);
 
-    // The incoming vertex is already on one edge. Undo that half-width
-    // offset to recover the shared column centre before building its basis.
     cameraColumn += (isLeftVertex ? initialWidth : -initialWidth) * 0.5;
     vec2 viewDirection = cameraColumn - CameraPosition.xz;
     float viewLength = length(viewDirection);
-    vec3 billboardWidthAxis = viewLength > 1.0e-5
+    vec3 widthAxis = viewLength > 1.0e-5
         ? normalize(vec3(viewDirection.y, 0.0, -viewDirection.x))
         : vec3(1.0, 0.0, 0.0);
-    vec3 widthAxis = billboardWidthAxis;
+
     if (length(SourceFaceNormal.xz) > 0.5) {
         widthAxis = normalize(cross(vec3(0.0, 1.0, 0.0), SourceFaceNormal));
     }
 
-    // Trace both complete edge trajectories, rather than stopping each
-    // vertex independently at its own current height.
-    vec3 rayEndOffset = vec3(FallDirection.x * VerticalSpan,
-                             -VerticalSpan,
-                             FallDirection.y * VerticalSpan);
-    vec3 topCenter = topPosition + (isLeftVertex ? widthAxis : -widthAxis) * 0.5;
-    vec3 leftTop = topCenter - widthAxis * 0.5;
-    vec3 rightTop = topCenter + widthAxis * 0.5;
+    vec3 rayEndOffset = vec3(
+        FallDirection.x * VerticalSpan,
+        -VerticalSpan,
+        FallDirection.y * VerticalSpan
+    );
 
-    // Start source trajectories a tiny distance outside their emitting face.
-    // This makes the voxel traversal classify the source block according to
-    // the actual wind direction: outward/tangent paths escape, inward paths
-    // immediately hit the source block and are clipped.
+    // The current vertex's reconstructed top point is its own trajectory
+    // origin. Trace that vertex's complete path through every crossed voxel.
+    // Offset source-face paths just outside the face so inward wind hits the
+    // source block while outward/tangent wind can escape.
     vec3 traceStartOffset = SourceFaceNormal * 0.001;
-    vec3 leftTraceStart = leftTop + traceStartOffset;
-    vec3 rightTraceStart = rightTop + traceStartOffset;
-    float leftHit = traceFirstObstruction(leftTraceStart - VolumeOrigin,
-                                          leftTraceStart + rayEndOffset - VolumeOrigin);
-    float rightHit = traceFirstObstruction(rightTraceStart - VolumeOrigin,
-                                           rightTraceStart + rayEndOffset - VolumeOrigin);
-    if (leftHit < 0.0) leftHit = 1.0;
-    if (rightHit < 0.0) rightHit = 1.0;
+    vec3 ownTraceStart = topPosition + traceStartOffset;
+    float ownHit = traceFirstObstruction(
+        ownTraceStart - VolumeOrigin,
+        ownTraceStart + rayEndOffset - VolumeOrigin
+    );
+    if (ownHit < 0.0) ownHit = 1.0;
 
-    // Each edge moves inward by the amount of its blocked travel. If the
-    // resulting edges meet or cross, every vertex rejects the whole quad.
-    if (leftHit + rightHit <= 1.0) {
+    // Also trace the opposite edge to determine whether the two inward
+    // displacements consume the whole quad. This test is identical for all
+    // four vertices, so a collapsed quad is rejected consistently.
+    vec3 oppositeTop = topPosition + (isLeftVertex ? widthAxis : -widthAxis);
+    vec3 oppositeTraceStart = oppositeTop + traceStartOffset;
+    float oppositeHit = traceFirstObstruction(
+        oppositeTraceStart - VolumeOrigin,
+        oppositeTraceStart + rayEndOffset - VolumeOrigin
+    );
+    if (oppositeHit < 0.0) oppositeHit = 1.0;
+
+    if (ownHit + oppositeHit <= 1.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         texCoord0 = UV0;
         vertexColor = Color;
@@ -183,16 +188,14 @@ void main() {
         return;
     }
 
-    float ownHit = isLeftVertex ? leftHit : rightHit;
-    vec3 ownTop = isLeftVertex ? leftTop : rightTop;
-
-    if (verticalDistance / max(VerticalSpan, 1.0e-6) > ownHit) {
-        // Stop the vertex at the first obstructed voxel, then pull it toward
-        // the opposite edge. The opposite edge uses the mirrored displacement.
+    float vertexProgress = verticalDistance / max(VerticalSpan, 1.0e-6);
+    if (vertexProgress > ownHit) {
+        // Clamp this vertex to its first obstructed voxel, then move it
+        // inward: left vertices move right and right vertices move left.
         float safeHit = max(0.0, ownHit - 0.001 / max(VerticalSpan, 1.0e-6));
-        worldPosition = ownTop + rayEndOffset * safeHit;
-        float inward = 1.0 - ownHit;
-        worldPosition += widthAxis * (isLeftVertex ? inward : -inward);
+        worldPosition = topPosition + rayEndOffset * safeHit;
+        float inwardDistance = 1.0 - ownHit;
+        worldPosition += widthAxis * (isLeftVertex ? inwardDistance : -inwardDistance);
     }
 
     vec3 cameraRelativePosition = worldPosition - CameraPosition;
