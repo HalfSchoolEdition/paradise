@@ -246,8 +246,12 @@ public final class ParadiseWeatherRenderer {
                 : fract(fieldCenterX + fallX * fieldHeight);
         double columnOffsetZ = sourceBlock == null ? 0.5D
                 : fract(fieldCenterZ + fallZ * fieldHeight);
-        int centerX = Mth.floor(fieldCenterX + fallX * fieldHeight - columnOffsetX);
-        int centerZ = Mth.floor(fieldCenterZ + fallZ * fieldHeight - columnOffsetZ);
+        int centerX = sourceBlock == null
+                ? Mth.floor(fieldCenterX + fallX * fieldHeight)
+                : Mth.floor(fieldCenterX + fallX * fieldHeight - columnOffsetX);
+        int centerZ = sourceBlock == null
+                ? Mth.floor(fieldCenterZ + fallZ * fieldHeight)
+                : Mth.floor(fieldCenterZ + fallZ * fieldHeight - columnOffsetZ);
 
         double time = (double) level.getGameTime() + (double) partialTick;
 
