@@ -103,9 +103,10 @@ public final class ParadiseWeatherRenderer {
     }
 
     /**
-     * Emits weather from every cached Digital Sky source whose exposed face
-     * points into the configured precipitation direction and whose trajectory
-     * can reach the current render region.
+     * Emits a downward weather field from each exposed face of every cached
+     * Digital Sky source. Each field is anchored to the centre of its source
+     * face, rather than being centred on the camera or spread radially around
+     * the block.
      */
     private static void renderSkyBlockLeakage(LightTexture lightTexture, ClientLevel level, float partialTick,
                                              double cameraX, double cameraY, double cameraZ) {
@@ -127,13 +128,6 @@ public final class ParadiseWeatherRenderer {
 
             for (Direction face : Direction.values()) {
                 if (!DigitalSkyBlock.isFaceExposed(state, level, source, face)) continue;
-
-                // Rain travels along (fallX, -1, fallZ). A face emits
-                // only when that direction points out through its outward normal.
-                double facing = face.getStepX() * fallX
-                        - face.getStepY()
-                        + face.getStepZ() * fallZ;
-                if (facing <= 1.0e-5D) continue;
 
                 double sourceX = source.getX() + 0.5D + face.getStepX() * 0.5D;
                 double sourceY = source.getY() + 0.5D + face.getStepY() * 0.5D;
@@ -158,49 +152,31 @@ public final class ParadiseWeatherRenderer {
     private static boolean trajectoryIntersectsSourceFace(double topX, double topY, double topZ,
                                                                double fallX, double fallZ, double verticalSpan,
                                                                BlockPos source, Direction face) {
+        // The projected field starts on the source face and then travels
+        // downward. It does not need to cross the face while falling: that
+        // would incorrectly reject vertical rain from all four side faces.
         final double epsilon = 1.0e-4D;
-        double drop;
-        double hitX;
-        double hitY;
-        double hitZ;
-
-        switch (face) {
-            case UP, DOWN -> {
-                double faceY = source.getY() + (face == Direction.UP ? 1.0D : 0.0D);
-                drop = topY - faceY;
-                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
-                hitX = topX + fallX * drop;
-                hitY = faceY;
-                hitZ = topZ + fallZ * drop;
-                return hitX >= source.getX() - epsilon && hitX <= source.getX() + 1.0D + epsilon
-                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon;
-            }
-            case EAST, WEST -> {
-                if (Math.abs(fallX) < 1.0e-8D) return false;
-                double faceX = source.getX() + (face == Direction.EAST ? 1.0D : 0.0D);
-                drop = (faceX - topX) / fallX;
-                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
-                hitX = faceX;
-                hitY = topY - drop;
-                hitZ = topZ + fallZ * drop;
-                return hitY >= source.getY() - epsilon && hitY <= source.getY() + 1.0D + epsilon
-                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon;
-            }
-            case NORTH, SOUTH -> {
-                if (Math.abs(fallZ) < 1.0e-8D) return false;
-                double faceZ = source.getZ() + (face == Direction.SOUTH ? 1.0D : 0.0D);
-                drop = (faceZ - topZ) / fallZ;
-                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
-                hitX = topX + fallX * drop;
-                hitY = topY - drop;
-                hitZ = faceZ;
-                return hitX >= source.getX() - epsilon && hitX <= source.getX() + 1.0D + epsilon
-                        && hitY >= source.getY() - epsilon && hitY <= source.getY() + 1.0D + epsilon;
-            }
-            default -> {
-                return false;
-            }
+        if (topY < source.getY() - epsilon || topY > source.getY() + 1.0D + epsilon) {
+            return false;
         }
+
+        return switch (face) {
+            case UP, DOWN ->
+                topX >= source.getX() - epsilon && topX <= source.getX() + 1.0D + epsilon
+                        && topZ >= source.getZ() - epsilon && topZ <= source.getZ() + 1.0D + epsilon;
+            case EAST ->
+                Math.abs(topX - (source.getX() + 1.0D)) <= epsilon
+                        && topZ >= source.getZ() - epsilon && topZ <= source.getZ() + 1.0D + epsilon;
+            case WEST ->
+                Math.abs(topX - source.getX()) <= epsilon
+                        && topZ >= source.getZ() - epsilon && topZ <= source.getZ() + 1.0D + epsilon;
+            case SOUTH ->
+                Math.abs(topZ - (source.getZ() + 1.0D)) <= epsilon
+                        && topX >= source.getX() - epsilon && topX <= source.getX() + 1.0D + epsilon;
+            case NORTH ->
+                Math.abs(topZ - source.getZ()) <= epsilon
+                        && topX >= source.getX() - epsilon && topX <= source.getX() + 1.0D + epsilon;
+        };
     }
 
     private static boolean segmentIntersectsRenderRegion(double x0, double y0, double z0,
@@ -263,8 +239,15 @@ public final class ParadiseWeatherRenderer {
         double fieldCenterZ = sourceBlock == null ? cameraZ
                 : sourceBlock.getZ() + 0.5D + (sourceFace == null ? 0.0D : sourceFace.getStepZ() * 0.5D);
         double fieldHeight = sourceBlock == null ? cameraY : topY;
-        int centerX = Mth.floor(fieldCenterX + fallX * fieldHeight);
-        int centerZ = Mth.floor(fieldCenterZ + fallZ * fieldHeight);
+        // For a source, align one lattice column exactly with the face centre.
+        // A fixed +0.5 offset can leave side-face anchors half a block away
+        // from their plane, causing them to be rejected (or to form a halo).
+        double columnOffsetX = sourceBlock == null ? 0.5D
+                : fract(fieldCenterX + fallX * fieldHeight);
+        double columnOffsetZ = sourceBlock == null ? 0.5D
+                : fract(fieldCenterZ + fallZ * fieldHeight);
+        int centerX = Mth.floor(fieldCenterX + fallX * fieldHeight - columnOffsetX);
+        int centerZ = Mth.floor(fieldCenterZ + fallZ * fieldHeight - columnOffsetZ);
 
         double time = (double) level.getGameTime() + (double) partialTick;
 
@@ -341,8 +324,8 @@ public final class ParadiseWeatherRenderer {
             for (int x = centerX - RENDER_RADIUS; x <= centerX + RENDER_RADIUS; x++) {
                 for (int z = centerZ - RENDER_RADIUS; z <= centerZ + RENDER_RADIUS; z++) {
 
-                    double columnX = x + 0.5D;
-                    double columnZ = z + 0.5D;
+                    double columnX = x + columnOffsetX;
+                    double columnZ = z + columnOffsetZ;
 
                     double cameraColumnX = columnX - fallX * cameraY;
                     double cameraColumnZ = columnZ - fallZ * cameraY;
