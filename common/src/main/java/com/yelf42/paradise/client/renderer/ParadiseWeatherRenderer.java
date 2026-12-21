@@ -144,8 +144,6 @@ public final class ParadiseWeatherRenderer {
                         weather, true, sourceY, span, source, face, true);
             }
 
-            // Sources with no visible face aligned with the precipitation
-            // direction emit nothing for this weather configuration.
         }
     }
 
