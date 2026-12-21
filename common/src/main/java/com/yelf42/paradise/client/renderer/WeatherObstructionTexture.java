@@ -128,7 +128,7 @@ public final class WeatherObstructionTexture {
                         SKY_BLOCKS.removeAll(previous.skyBlocks);
                         INITIALIZED_EMPTY_CHUNKS.add(key);
                         uploadOpaqueChunk(chunkX, chunkZ);
-                    } else if (INITIALIZED_EMPTY_CHUNKS.add(key)) {
+                    } else if (INITIALIZED_EMPTY_CHUNKS.add(key) && !reset) {
                         // A newly-entered unloaded chunk must overwrite the
                         // previous occupant of this ring-buffer slot.
                         uploadOpaqueChunk(chunkX, chunkZ);
