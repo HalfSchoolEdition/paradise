@@ -317,6 +317,7 @@ public class ModRenderTypes extends RenderType {
     }
 
     // Simple time based cache that removes render types that are unused for too long
+    // NOTE (HALF): Pretty sure it's overkill and I could just remake the rendertypes each frame, but I am not really sure so I decided to just do this just incase
     private static final TimedCache<VisualSettings.SkyRenderKey, RenderType> DIGITAL_PROJECTION_SKY_TYPES = new TimedCache<>(TimeUnit.MINUTES.toNanos(5), TimeUnit.SECONDS.toNanos(30), System::nanoTime);
     private static final TimedCache<VisualSettings.WeatherRenderKey, RenderType> DIGITAL_PROJECTION_WEATHER_TYPES = new TimedCache<>(TimeUnit.MINUTES.toNanos(5), TimeUnit.SECONDS.toNanos(30), System::nanoTime);
 
