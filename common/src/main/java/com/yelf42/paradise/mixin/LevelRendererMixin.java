@@ -32,6 +32,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yelf42.paradise.Paradise;
 import com.yelf42.paradise.client.ModRenderTypes;
 import com.yelf42.paradise.client.renderer.DigitalProjectionRenderer;
+import com.yelf42.paradise.blocks.DigitalSkyBlock;
 import com.yelf42.paradise.client.renderer.ParadiseSkyRenderer;
 import com.yelf42.paradise.dimensions.settings.ParadiseVisualSettingsManager;
 import com.yelf42.paradise.client.renderer.ParadiseWeatherRenderer;
@@ -290,13 +291,15 @@ public class LevelRendererMixin {
         VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level);
         if (visualSettings == null) return;
 
-        // TODO (HALF): FIx this up
-        //paradise$renderSkyBlockRainContinuations(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
-
         ci.cancel();
 
+        // Preserve dimension-level weather, then add independently configured
+        // leakage from the Digital Sky blocks in the current obstruction volume.
         visualSettings.weatherSettings().ifPresent(weather ->
                 ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
+        );
+        ParadiseWeatherRenderer.renderSkyBlockLeakage(
+                lightTexture, level, partialTick, cameraX, cameraY, cameraZ
         );
     }
 
