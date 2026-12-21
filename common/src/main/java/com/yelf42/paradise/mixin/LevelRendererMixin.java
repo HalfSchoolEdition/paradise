@@ -292,13 +292,8 @@ public class LevelRendererMixin {
 
         ci.cancel();
 
-        // Preserve dimension-level weather, then add independently configured
-        // leakage from the Digital Sky blocks in the current obstruction volume.
-        visualSettings.weatherSettings().ifPresent(weather ->
-                ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
-        );
-        ParadiseWeatherRenderer.renderSkyBlockLeakage(
-                lightTexture, level, partialTick, cameraX, cameraY, cameraZ
+        ParadiseWeatherRenderer.render(
+                lightTexture, level, partialTick, cameraX, cameraY, cameraZ, visualSettings
         );
     }
 
