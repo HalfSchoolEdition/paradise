@@ -122,10 +122,16 @@ float traceFirstObstruction(vec3 startPosition, vec3 endPosition) {
 
 void main() {
     vec3 worldPosition = Position + CameraPosition;
-    float verticalDistance = clamp(TopY - worldPosition.y, 0.0, VerticalSpan);
+    // Side-face source columns begin at their individual face intersection.
+    // Color.g stores that edge's drop below the shared top plane (at most one
+    // block), so clipping and the lower endpoint use the same shortened ray.
+    float sourceDrop = Color.g;
+    float edgeTopY = TopY - sourceDrop;
+    float edgeVerticalSpan = max(0.0, VerticalSpan - sourceDrop);
+    float verticalDistance = clamp(edgeTopY - worldPosition.y, 0.0, edgeVerticalSpan);
     vec3 topPosition = vec3(
         worldPosition.x - FallDirection.x * verticalDistance,
-        TopY,
+        edgeTopY,
         worldPosition.z - FallDirection.y * verticalDistance
     );
 
@@ -157,9 +163,9 @@ void main() {
 
     // Trace both complete edge trajectories, rather than stopping each
     // vertex independently at its own current height.
-    vec3 rayEndOffset = vec3(FallDirection.x * VerticalSpan,
-                             -VerticalSpan,
-                             FallDirection.y * VerticalSpan);
+    vec3 rayEndOffset = vec3(FallDirection.x * edgeVerticalSpan,
+                             -edgeVerticalSpan,
+                             FallDirection.y * edgeVerticalSpan);
     vec3 topCenter = topPosition + (isLeftVertex ? widthAxis : -widthAxis) * halfWidth;
     vec3 leftTop = topCenter - widthAxis * halfWidth;
     vec3 rightTop = topCenter + widthAxis * halfWidth;
@@ -183,10 +189,10 @@ void main() {
     float ownHit = isLeftVertex ? leftHit : rightHit;
     vec3 ownTop = isLeftVertex ? leftTop : rightTop;
 
-    if (verticalDistance / max(VerticalSpan, 1.0e-6) > ownHit) {
+    if (verticalDistance / max(edgeVerticalSpan, 1.0e-6) > ownHit) {
         // Stop the vertex at the first obstructed voxel, then pull it toward
         // the opposite edge. The opposite edge uses the mirrored displacement.
-        float safeHit = max(0.0, ownHit - 0.001 / max(VerticalSpan, 1.0e-6));
+        float safeHit = max(0.0, ownHit - 0.001 / max(edgeVerticalSpan, 1.0e-6));
         worldPosition = ownTop + rayEndOffset * safeHit;
         float inward = 2.0 * halfWidth * (1.0 - ownHit);
         worldPosition += widthAxis * (isLeftVertex ? inward : -inward);

@@ -873,10 +873,10 @@ public final class ParadiseWeatherRenderer {
         float rightDropEncoding = (float) sourceDropRight;
 
         // Top-left
-        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTopLeft, alpha, packedLight, widthScale, leftDropEncoding);
+        addVertex(builder, topLeftX - cameraX, leftTopY - cameraY, topLeftZ - cameraZ, uOffset, vTopLeft, alpha, packedLight, widthScale, leftDropEncoding);
 
         // Top-right
-        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTopRight, alpha, packedLight, widthScale, rightDropEncoding);
+        addVertex(builder, topRightX - cameraX, rightTopY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTopRight, alpha, packedLight, widthScale, rightDropEncoding);
 
         // Bottom-right
         addVertex(builder, bottomRightX - cameraX, bottomRightY - cameraY, bottomRightZ - cameraZ, 1.0D + uOffset, vBottomRight, alpha, packedLight, widthScale, rightDropEncoding);
