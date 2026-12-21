@@ -167,21 +167,21 @@ public final class ParadiseWeatherRenderer {
         double low = 0.0D;
         double high = maximum;
 
-        // The face intersection is linear in the billboard half-width. A
-        // short binary search finds the widest strip whose two edge paths
-        // still pass through this one-block face.
+        // The face intersection is linear in the billboard half-width. Find
+        // the widest strip whose two edge trajectories both pass through the
+        // one-block opening.
         for (int i = 0; i < 12; i++) {
             double candidate = (low + high) * 0.5D;
-            boolean leftFits = trajectoryIntersectsSourceFace(
+            double leftDrop = getSourceFaceDrop(
                     topX - widthX * candidate, topY, topZ - widthZ * candidate,
                     fallX, fallZ, verticalSpan, source, face
             );
-            boolean rightFits = trajectoryIntersectsSourceFace(
+            double rightDrop = getSourceFaceDrop(
                     topX + widthX * candidate, topY, topZ + widthZ * candidate,
                     fallX, fallZ, verticalSpan, source, face
             );
 
-            if (leftFits && rightFits) {
+            if (Double.isFinite(leftDrop) && Double.isFinite(rightDrop)) {
                 low = candidate;
             } else {
                 high = candidate;
@@ -191,9 +191,13 @@ public final class ParadiseWeatherRenderer {
         return Math.max(0.0D, low - 0.001D);
     }
 
-    private static boolean trajectoryIntersectsSourceFace(double topX, double topY, double topZ,
-                                                               double fallX, double fallZ, double verticalSpan,
-                                                               BlockPos source, Direction face) {
+    /**
+     * Returns how far below the shared top plane a trajectory crosses the
+     * source face, or NaN when it misses. Side-face drops are in [0, 1].
+     */
+    private static double getSourceFaceDrop(double topX, double topY, double topZ,
+                                            double fallX, double fallZ, double verticalSpan,
+                                            BlockPos source, Direction face) {
         final double epsilon = 1.0e-4D;
         double drop;
         double hitX;
@@ -204,37 +208,39 @@ public final class ParadiseWeatherRenderer {
             case UP, DOWN -> {
                 double faceY = source.getY() + (face == Direction.UP ? 1.0D : 0.0D);
                 drop = topY - faceY;
-                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
+                if (drop < -epsilon || drop > verticalSpan + epsilon) return Double.NaN;
                 hitX = topX + fallX * drop;
-                hitY = faceY;
                 hitZ = topZ + fallZ * drop;
-                return hitX >= source.getX() - epsilon && hitX <= source.getX() + 1.0D + epsilon
-                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon;
+                if (hitX >= source.getX() - epsilon && hitX <= source.getX() + 1.0D + epsilon
+                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon) {
+                    return Math.max(0.0D, drop);
+                }
+                return Double.NaN;
             }
             case EAST, WEST -> {
-                if (Math.abs(fallX) < 1.0e-8D) return false;
+                if (Math.abs(fallX) < 1.0e-8D) return Double.NaN;
                 double faceX = source.getX() + (face == Direction.EAST ? 1.0D : 0.0D);
                 drop = (faceX - topX) / fallX;
-                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
-                hitX = faceX;
+                if (drop < -epsilon || drop > verticalSpan + epsilon) return Double.NaN;
                 hitY = topY - drop;
                 hitZ = topZ + fallZ * drop;
                 return hitY >= source.getY() - epsilon && hitY <= source.getY() + 1.0D + epsilon
-                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon;
+                        && hitZ >= source.getZ() - epsilon && hitZ <= source.getZ() + 1.0D + epsilon
+                        ? Math.max(0.0D, drop) : Double.NaN;
             }
             case NORTH, SOUTH -> {
-                if (Math.abs(fallZ) < 1.0e-8D) return false;
+                if (Math.abs(fallZ) < 1.0e-8D) return Double.NaN;
                 double faceZ = source.getZ() + (face == Direction.SOUTH ? 1.0D : 0.0D);
                 drop = (faceZ - topZ) / fallZ;
-                if (drop < -epsilon || drop > verticalSpan + epsilon) return false;
+                if (drop < -epsilon || drop > verticalSpan + epsilon) return Double.NaN;
                 hitX = topX + fallX * drop;
                 hitY = topY - drop;
-                hitZ = faceZ;
                 return hitX >= source.getX() - epsilon && hitX <= source.getX() + 1.0D + epsilon
-                        && hitY >= source.getY() - epsilon && hitY <= source.getY() + 1.0D + epsilon;
+                        && hitY >= source.getY() - epsilon && hitY <= source.getY() + 1.0D + epsilon
+                        ? Math.max(0.0D, drop) : Double.NaN;
             }
             default -> {
-                return false;
+                return Double.NaN;
             }
         }
     }
@@ -426,12 +432,14 @@ public final class ParadiseWeatherRenderer {
                     // This prevents the source's 20-block weather field from
                     // appearing as a circular/radial emitter around the block.
                     if (sourceBlock != null && sourceFace != null
-                            && !trajectoryIntersectsSourceFace(topX, topY, topZ,
-                                    fallX, fallZ, verticalSpan, sourceBlock, sourceFace)) {
+                            && !Double.isFinite(getSourceFaceDrop(topX, topY, topZ,
+                                    fallX, fallZ, verticalSpan, sourceBlock, sourceFace))) {
                         continue;
                     }
 
                     double halfWidth = COLUMN_WIDTH * 0.5D;
+                    double sourceDropLeft = 0.0D;
+                    double sourceDropRight = 0.0D;
                     if (sourceBlock != null && sourceFace != null) {
                         // Keep the entire billboard inside the actual source
                         // opening. Testing only its centreline let the fixed
@@ -442,6 +450,18 @@ public final class ParadiseWeatherRenderer {
                                 sourceBlock, sourceFace, widthX, widthZ, halfWidth
                         );
                         if (halfWidth <= 0.001D) continue;
+
+                        // Start each edge exactly where its own trajectory
+                        // exits the source face, not at the top of the block.
+                        sourceDropLeft = getSourceFaceDrop(
+                                topX - widthX * halfWidth, topY, topZ - widthZ * halfWidth,
+                                fallX, fallZ, verticalSpan, sourceBlock, sourceFace
+                        );
+                        sourceDropRight = getSourceFaceDrop(
+                                topX + widthX * halfWidth, topY, topZ + widthZ * halfWidth,
+                                fallX, fallZ, verticalSpan, sourceBlock, sourceFace
+                        );
+                        if (!Double.isFinite(sourceDropLeft) || !Double.isFinite(sourceDropRight)) continue;
                     }
 
                     double clipLeft;
@@ -492,7 +512,7 @@ public final class ParadiseWeatherRenderer {
                         builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
                     }
 
-                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthZ, halfWidth, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight);
+                    renderColumn(builder, cameraX, cameraY, cameraZ, topX, topZ, topY, verticalSpan, driftX, driftZ, widthX, widthZ, halfWidth, sourceDropLeft, sourceDropRight, clipLeft, clipRight, uOffset, vOffset, vertexAlpha, packedLight);
                 }
             }
 
@@ -816,47 +836,64 @@ public final class ParadiseWeatherRenderer {
         return height;
     }
 
-    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthZ, double halfWidth, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight) {
+    private static void renderColumn(BufferBuilder builder, double cameraX, double cameraY, double cameraZ, double topX, double topZ, double topY, double verticalSpan, double driftX, double driftZ, double widthX, double widthZ, double halfWidth, double sourceDropLeft, double sourceDropRight, double clipLeft, double clipRight, double uOffset, double vOffset, int alpha, int packedLight) {
         float widthScale = (float) (halfWidth / (COLUMN_WIDTH * 0.5D));
 
-        double topLeftX = topX - widthX * halfWidth;
-        double topLeftZ = topZ - widthZ * halfWidth;
+        double fallX = verticalSpan > 1.0e-8D ? driftX / verticalSpan : 0.0D;
+        double fallZ = verticalSpan > 1.0e-8D ? driftZ / verticalSpan : 0.0D;
 
-        double topRightX = topX + widthX * halfWidth;
-        double topRightZ = topZ + widthZ * halfWidth;
+        double leftTopY = topY - sourceDropLeft;
+        double leftSpan = Math.max(0.0D, verticalSpan - sourceDropLeft);
+        double topLeftX = topX - widthX * halfWidth + fallX * sourceDropLeft;
+        double topLeftZ = topZ - widthZ * halfWidth + fallZ * sourceDropLeft;
 
-        double bottomLeftX = topLeftX + driftX * clipLeft;
-        double bottomLeftZ = topLeftZ + driftZ * clipLeft;
-        double bottomLeftY = topY - verticalSpan * clipLeft;
+        double rightTopY = topY - sourceDropRight;
+        double rightSpan = Math.max(0.0D, verticalSpan - sourceDropRight);
+        double topRightX = topX + widthX * halfWidth + fallX * sourceDropRight;
+        double topRightZ = topZ + widthZ * halfWidth + fallZ * sourceDropRight;
 
-        double bottomRightX = topRightX + driftX * clipRight;
-        double bottomRightZ = topRightZ + driftZ * clipRight;
-        double bottomRightY = topY - verticalSpan * clipRight;
+        double leftDriftX = fallX * leftSpan;
+        double leftDriftZ = fallZ * leftSpan;
+        double rightDriftX = fallX * rightSpan;
+        double rightDriftZ = fallZ * rightSpan;
 
-        double vTop = topY * UV_SCALE + vOffset;
+        double bottomLeftX = topLeftX + leftDriftX * clipLeft;
+        double bottomLeftZ = topLeftZ + leftDriftZ * clipLeft;
+        double bottomLeftY = leftTopY - leftSpan * clipLeft;
+
+        double bottomRightX = topRightX + rightDriftX * clipRight;
+        double bottomRightZ = topRightZ + rightDriftZ * clipRight;
+        double bottomRightY = rightTopY - rightSpan * clipRight;
+
+        double vTopLeft = leftTopY * UV_SCALE + vOffset;
+        double vTopRight = rightTopY * UV_SCALE + vOffset;
         double vBottomLeft = bottomLeftY * UV_SCALE + vOffset;
         double vBottomRight = bottomRightY * UV_SCALE + vOffset;
+        float leftDropEncoding = (float) sourceDropLeft;
+        float rightDropEncoding = (float) sourceDropRight;
 
         // Top-left
-        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTop, alpha, packedLight, widthScale);
+        addVertex(builder, topLeftX - cameraX, topY - cameraY, topLeftZ - cameraZ, uOffset, vTopLeft, alpha, packedLight, widthScale, leftDropEncoding);
 
         // Top-right
-        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTop, alpha, packedLight, widthScale);
+        addVertex(builder, topRightX - cameraX, topY - cameraY, topRightZ - cameraZ, 1.0D + uOffset, vTopRight, alpha, packedLight, widthScale, rightDropEncoding);
 
         // Bottom-right
-        addVertex(builder, bottomRightX - cameraX, bottomRightY - cameraY, bottomRightZ - cameraZ, 1.0D + uOffset, vBottomRight, alpha, packedLight, widthScale);
+        addVertex(builder, bottomRightX - cameraX, bottomRightY - cameraY, bottomRightZ - cameraZ, 1.0D + uOffset, vBottomRight, alpha, packedLight, widthScale, rightDropEncoding);
 
         // Bottom-left
-        addVertex(builder, bottomLeftX - cameraX, bottomLeftY - cameraY, bottomLeftZ - cameraZ, uOffset, vBottomLeft, alpha, packedLight, widthScale);
+        addVertex(builder, bottomLeftX - cameraX, bottomLeftY - cameraY, bottomLeftZ - cameraZ, uOffset, vBottomLeft, alpha, packedLight, widthScale, leftDropEncoding);
     }
 
     private static void addVertex(BufferBuilder builder, double x, double y, double z,
-                                  double u, double v, int alpha, int packedLight, float widthScale) {
-        // The motion shader reads the red channel as a per-quad half-width
-        // multiplier, then restores white vertex colour for the weather texture.
+                                  double u, double v, int alpha, int packedLight,
+                                  float widthScale, float sourceDrop) {
+        // Red stores billboard half-width; green stores the edge's distance
+        // from the source's top plane. The motion shader restores white colour.
         int encodedWidth = Mth.clamp(Math.round(widthScale * 255.0F), 1, 255);
+        int encodedDrop = Mth.clamp(Math.round(sourceDrop * 255.0F), 0, 255);
         builder.addVertex((float) x, (float) y, (float) z).setUv((float) u, (float) v)
-                .setColor(encodedWidth, encodedWidth, encodedWidth, alpha).setLight(packedLight);
+                .setColor(encodedWidth, encodedDrop, 255, alpha).setLight(packedLight);
     }
 
     private static double hash01(int x, int z, int salt) {
