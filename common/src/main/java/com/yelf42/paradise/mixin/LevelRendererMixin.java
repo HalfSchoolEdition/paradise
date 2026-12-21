@@ -112,7 +112,7 @@ public class LevelRendererMixin {
         LevelRenderer levelRenderer = (LevelRenderer) (Object) this;
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
 
-        if (ModRenderTypes.digitalProjectionSkyShader != null && ModRenderTypes.digitalProjectionWeatherShader != null) {
+        if (ModRenderTypes.digitalProjectionShader != null) {
             DigitalProjectionRenderer.beginFrame(levelRenderer, camera, partialTick, projectionMatrix, this.starBuffer);
         }
     }

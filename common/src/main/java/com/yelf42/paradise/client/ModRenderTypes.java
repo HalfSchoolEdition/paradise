@@ -254,18 +254,14 @@ public class ModRenderTypes extends RenderType {
         }
     }
 
-    public static ShaderInstance digitalProjectionSkyShader;
-    public static ShaderInstance digitalProjectionWeatherShader;
+    public static ShaderInstance digitalProjectionShader;
 
-    public static void setDigitalProjectionSkyShader(ShaderInstance shader) {
-        digitalProjectionSkyShader = shader;
-    }
-    public static void setDigitalProjectionWeatherShader(ShaderInstance shader) {
-        digitalProjectionWeatherShader = shader;
+    public static void setDigitalProjectionShader(ShaderInstance shader) {
+        digitalProjectionShader = shader;
     }
 
-    private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER = new ShaderStateShard(() -> digitalProjectionSkyShader);
-    private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER = new ShaderStateShard(() -> digitalProjectionWeatherShader);
+    private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_SKY_SHADER = new ShaderStateShard(() -> digitalProjectionShader);
+    private static final ShaderStateShard RENDERTYPE_DIGITAL_PROJECTION_WEATHER_SHADER = new ShaderStateShard(() -> digitalProjectionShader);
 
     private static RenderType createDigitalProjection(String name, RenderType.CompositeState state, IntSupplier capture) {
         try {

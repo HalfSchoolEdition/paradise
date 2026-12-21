@@ -1,6 +1,6 @@
 {
   "vertex": "paradise:digital_projection",
-  "fragment": "paradise:digital_projection_sky",
+  "fragment": "paradise:digital_projection",
   "attributes": [
     "Position"
   ],

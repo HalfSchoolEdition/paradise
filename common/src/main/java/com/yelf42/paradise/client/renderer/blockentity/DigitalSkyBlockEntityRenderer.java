@@ -29,11 +29,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-// TODO (HALF): I want to try mimicking the visual effect of the horizon "sea" being slightly below adjacent blocks.
 public final class DigitalSkyBlockEntityRenderer implements BlockEntityRenderer<DigitalSkyBlockEntity> {
     
-    private static final float HORIZON_HEIGHT_TRANSITION_START = ParadiseSkyRenderer.HORIZON_HEIGHT;
-    private static final float HORIZON_HEIGHT_TRANSITION_END = 1.0F;
+    // NOTE (HALF): Transitons the height based off camera y level to make it look like the horizon exists in 3D space.
+    private static final float HORIZON_HEIGHT_TRANSITION_START = ParadiseSkyRenderer.HORIZON_HEIGHT -(1.0F - ParadiseSkyRenderer.HORIZON_HEIGHT);
+    private static final float HORIZON_HEIGHT_TRANSITION_END = ParadiseSkyRenderer.HORIZON_HEIGHT;
     private static final float MAX_FACE_DEPTH_FROM_CENTER = (float) (0.5 * (1/Math.sqrt(2)) + 0.5 * (1/Math.sqrt(2))); // halfX * (cornerVecX) + halfZ * (cornerVecZ) gives max dist from plane center
 
     private static final float[][] SOUTH_FACE = {

@@ -77,15 +77,9 @@ public class ParadiseFabricClient implements ClientModInitializer {
             );
 
             context.register(
-                    Paradise.identifier("digital_projection_sky"),
+                    Paradise.identifier("digital_projection"),
                     DefaultVertexFormat.POSITION,
-                    ModRenderTypes::setDigitalProjectionSkyShader
-            );
-
-            context.register(
-                    Paradise.identifier("digital_projection_weather"),
-                    DefaultVertexFormat.POSITION,
-                    ModRenderTypes::setDigitalProjectionWeatherShader
+                    ModRenderTypes::setDigitalProjectionShader
             );
         });
 
