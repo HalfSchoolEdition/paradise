@@ -121,8 +121,18 @@ void main() {
 
     // Match the CPU billboard basis: the quad width is perpendicular to the
     // horizontal camera-to-rain-column direction, not radial around its source.
+    bool isLeftVertex = UV0.x < 1.0;
     vec2 cameraColumn = worldPosition.xz
         + FallDirection * (worldPosition.y - CameraPosition.y);
+    vec2 initialView = cameraColumn - CameraPosition.xz;
+    float initialViewLength = length(initialView);
+    vec2 initialWidth = initialViewLength > 1.0e-5
+        ? vec2(initialView.y, -initialView.x) / initialViewLength
+        : vec2(1.0, 0.0);
+
+    // The incoming vertex is already on one edge. Undo that half-width
+    // offset to recover the shared column centre before building its basis.
+    cameraColumn += (isLeftVertex ? initialWidth : -initialWidth) * 0.5;
     vec2 viewDirection = cameraColumn - CameraPosition.xz;
     float viewLength = length(viewDirection);
     vec3 widthAxis = viewLength > 1.0e-5
@@ -134,8 +144,9 @@ void main() {
     vec3 rayEndOffset = vec3(FallDirection.x * VerticalSpan,
                              -VerticalSpan,
                              FallDirection.y * VerticalSpan);
-    vec3 leftTop = topPosition - widthAxis * 0.5;
-    vec3 rightTop = topPosition + widthAxis * 0.5;
+    vec3 topCenter = topPosition + (isLeftVertex ? widthAxis : -widthAxis) * 0.5;
+    vec3 leftTop = topCenter - widthAxis * 0.5;
+    vec3 rightTop = topCenter + widthAxis * 0.5;
     float leftHit = traceFirstObstruction(leftTop - VolumeOrigin,
                                           leftTop + rayEndOffset - VolumeOrigin);
     float rightHit = traceFirstObstruction(rightTop - VolumeOrigin,
@@ -153,14 +164,14 @@ void main() {
         return;
     }
 
-    bool isLeftVertex = UV0.x < 1.0;
     float ownHit = isLeftVertex ? leftHit : rightHit;
+    vec3 ownTop = isLeftVertex ? leftTop : rightTop;
 
     if (verticalDistance / max(VerticalSpan, 1.0e-6) > ownHit) {
         // Stop the vertex at the first obstructed voxel, then pull it toward
         // the opposite edge. The opposite edge uses the mirrored displacement.
         float safeHit = max(0.0, ownHit - 0.001 / max(VerticalSpan, 1.0e-6));
-        worldPosition = topPosition + rayEndOffset * safeHit;
+        worldPosition = ownTop + rayEndOffset * safeHit;
         float inward = 1.0 - ownHit;
         worldPosition += widthAxis * (isLeftVertex ? inward : -inward);
     }
