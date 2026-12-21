@@ -97,6 +97,7 @@ public final class DigitalSkyBlockEntityRenderer implements BlockEntityRenderer<
         return 1.0F;
     }
 
+    // NOTE (HALF): Added a super simple camera culling test to this because if a rendertype is never used we don't need to draw it at all
     private boolean isFaceVisibleToCamera(Camera camera, BlockState blockState, BlockPos blockPos, Direction direction) {
         // Reject if occluded by other blocks
         if (!DigitalSkyBlock.isFaceVisible(blockState, direction)) return false;

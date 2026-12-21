@@ -117,7 +117,8 @@ public class LevelRendererMixin {
         }
     }
 
-    // TODO (HALF): Need to make sure these flush in the right order despite being dynamically created and destroyed :/
+    // TODO (HALF): It's like this because I need to make sure the sky renders first so it draws depth for the rain
+    // SHould get a better way to draw the depth because this sucks
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endBatch()V"))
     private void paradise$endDigitalSkyFrame(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
         DigitalProjectionRenderer.endFrame(this.renderBuffers);
@@ -290,70 +291,12 @@ public class LevelRendererMixin {
         VisualSettings visualSettings = ParadiseVisualSettingsManager.getVisualSettings(level);
         if (visualSettings == null) return;
 
-        // TODO (HALF): FIx this up
-        //paradise$renderSkyBlockRainContinuations(lightTexture, partialTick, cameraX, cameraY, cameraZ, dimensionSettings);
-
         ci.cancel();
 
         visualSettings.weatherSettings().ifPresent(weather ->
                 ParadiseWeatherRenderer.render(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, weather)
         );
     }
-
-    // @Unique
-    // private void paradise$renderSkyBlockRainContinuations(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, VisualSettings visualSettings) {
-    //     Set<Long> emittedColumns = new HashSet<>();
-    //     int minChunkX = Mth.floor((cameraX - 32.0D) / 16.0D);
-    //     int maxChunkX = Mth.floor((cameraX + 32.0D) / 16.0D);
-    //     int minChunkZ = Mth.floor((cameraZ - 32.0D) / 16.0D);
-    //     int maxChunkZ = Mth.floor((cameraZ + 32.0D) / 16.0D);
-
-    //     for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
-    //         for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
-    //             LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
-    //             if (chunk == null) continue;
-
-    //             for (var blockEntity : chunk.getBlockEntities().values()) {
-    //                 if (!(blockEntity instanceof DigitalSkyBlockEntity skyBlock) || skyBlock.isRemoved()) continue;
-
-    //                 var pos = skyBlock.getBlockPos();
-
-    //                 visualSettings.weatherSettings().ifPresent(weather -> {
-    //                     // The underside and side faces are independent openings.
-    //                     // A covered underside must not suppress precipitation escaping
-    //                     // through an exposed side.
-    //                     if (Block.shouldRenderFace(skyBlock.getBlockState(), level,
-    //                             pos, Direction.DOWN, pos.below())) {
-    //                         paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
-    //                                 cameraX, cameraY, cameraZ, pos, weather, Direction.DOWN, emittedColumns);
-    //                     }
-
-    //                     // Wind-driven precipitation can also escape through the
-    //                     // side it is travelling toward. Keep the other sides closed.
-    //                     Vec2f fall = weather.fallDirection();
-    //                     for (Direction face : new Direction[]{Direction.NORTH, Direction.SOUTH,
-    //                             Direction.WEST, Direction.EAST}) {
-    //                         double outward = fall.x() * face.getStepX() + fall.y() * face.getStepZ();
-    //                         if (outward <= 0.001D) continue;
-    //                         if (!Block.shouldRenderFace(skyBlock.getBlockState(), level,
-    //                                 pos, face, pos.relative(face))) continue;
-    //                         paradise$emitSkyBlockWeatherFace(lightTexture, partialTick,
-    //                                 cameraX, cameraY, cameraZ, pos, weather, face, emittedColumns);
-    //                     }
-    //                 });
-    //             }
-    //         }
-    //     }
-    // }
-
-    // @Unique
-    // private void paradise$emitSkyBlockWeatherFace(LightTexture lightTexture, float partialTick, double cameraX, double cameraY, double cameraZ, net.minecraft.core.BlockPos pos, WeatherSettings weather, Direction face, Set<Long> emittedColumns) {
-    //     long columnKey = ParadiseWeatherRenderer.getSkyBlockColumnKey(pos, weather, face);
-    //     if (emittedColumns.add(columnKey)) {
-    //         ParadiseWeatherRenderer.renderSkyBlockContinuation(lightTexture, level, partialTick,
-    //                 cameraX, cameraY, cameraZ, pos, weather, face);
-    //     }
-    // }
 
     @Inject(method = "renderSky", at = @At("HEAD"), cancellable = true)
     private void onRenderSky(Matrix4f frustumMatrix, Matrix4f projectionMatrix, float partialTick, Camera camera, boolean isFoggy, Runnable skyFogSetup, CallbackInfo ci) {

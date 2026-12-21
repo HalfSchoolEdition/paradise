@@ -50,6 +50,7 @@ public class DigitalSkyBlock extends BaseEntityBlock {
         );
     }
 
+    // TODO (HALF): Make this draw the depth?
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
@@ -90,6 +91,7 @@ public class DigitalSkyBlock extends BaseEntityBlock {
         BlockState neighbourBlockState = level.getBlockState(neighbourBlockPos);
 
         // Force culling when the neighbour is a skyblock to prevent  it from failing to cull against other skyblocks with HORIZON_OCCLUSION_SHAPE
+        // TODO (HALF): Need to handle case where full skyblock is adjacent to horizon clipped skyblock.
         if (neighbourBlockState.getBlock() instanceof DigitalSkyBlock) return false;
 
         // NOTE (HALF): Trick it to use OCCLUSION_SHAPE instead of HORIZON_OCCLUSION_SHAPE

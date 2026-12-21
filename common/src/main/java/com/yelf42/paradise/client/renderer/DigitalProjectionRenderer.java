@@ -169,9 +169,6 @@ public final class DigitalProjectionRenderer {
             // Clear the Visual Settings override
             ParadiseVisualSettingsManager.clearOverrideVisualSettings();
 
-            // TODO (HALF): Do I need this?
-            // restoreWorldFog(captureContext.minecraft, frameContext);
-
             // Switch back to Main Render Target
             skyRenderTarget.unbindWrite();
             mainRenderTarget.bindWrite(true);
@@ -246,22 +243,6 @@ public final class DigitalProjectionRenderer {
 
         return weatherRenderTarget.getColorTextureId();
     }
-
-    // private static void restoreWorldFog(Minecraft minecraft, FrameContext context) {
-    //     if (minecraft.level == null) return;
-
-    //     float renderDistance = minecraft.gameRenderer.getRenderDistance();
-    //     Vec3 cameraPosition = frameContext.camera.getPosition();
-
-    //     FogRenderer.setupColor(frameContext.camera, frameContext.partialTick, minecraft.level,
-    //             minecraft.options.getEffectiveRenderDistance(),
-    //             minecraft.gameRenderer.getDarkenWorldAmount(frameContext.partialTick));
-
-    //     FogRenderer.levelFogColor();
-
-    //     FogRenderer.setupFog(frameContext.camera, FogRenderer.FogMode.FOG_SKY,
-    //             renderDistance, hasSpecialFog(), frameContext.partialTick);
-    // }
 
     private static void endRenderBatches(RenderBuffers renderBuffers, List<RenderType> renderTypes) {
         for (var renderType : renderTypes) {
