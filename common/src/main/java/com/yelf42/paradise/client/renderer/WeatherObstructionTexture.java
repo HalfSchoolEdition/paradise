@@ -170,6 +170,10 @@ public final class WeatherObstructionTexture {
             }
         }
 
+        // Changes outside the active window cannot affect this texture. Prune
+        // them every frame so world-wide server edits do not grow this set forever.
+        DIRTY_CHUNKS.removeIf(key -> !isInWindow(ChunkPos.getX(key), ChunkPos.getZ(key)));
+
         // Sampler1 is assigned texture unit 1 by the shader JSON. Bind the
         // 3D target directly; RenderSystem's texture slots are 2D-only.
         GL13.glActiveTexture(GL13.GL_TEXTURE1);

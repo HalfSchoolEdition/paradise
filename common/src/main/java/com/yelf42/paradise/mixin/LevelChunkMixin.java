@@ -1,6 +1,7 @@
 package com.yelf42.paradise.mixin;
 
 import com.yelf42.paradise.client.renderer.WeatherObstructionTexture;
+import com.yelf42.paradise.blocks.DigitalSkyBlock;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,7 +20,18 @@ public abstract class LevelChunkMixin {
     )
     private void paradise$markWeatherObstructionDirty(BlockPos pos, BlockState state, boolean moved,
                                                        CallbackInfoReturnable<BlockState> cir) {
-        if (cir.getReturnValue() != null) {
+        BlockState oldState = cir.getReturnValue();
+        if (oldState == null) return;
+
+        // The obstruction texture stores only a binary occupancy bit and the
+        // set of Digital Sky source positions. Ignore changes that cannot alter
+        // either, such as light-level or other block-state property updates.
+        boolean oldOccupied = oldState.blocksMotion() || !oldState.getFluidState().isEmpty();
+        boolean newOccupied = state.blocksMotion() || !state.getFluidState().isEmpty();
+        boolean oldSkySource = oldState.getBlock() instanceof DigitalSkyBlock;
+        boolean newSkySource = state.getBlock() instanceof DigitalSkyBlock;
+
+        if (oldOccupied != newOccupied || oldSkySource != newSkySource) {
             WeatherObstructionTexture.markChunkDirty(((LevelChunk) (Object) this).getPos().toLong());
         }
     }
