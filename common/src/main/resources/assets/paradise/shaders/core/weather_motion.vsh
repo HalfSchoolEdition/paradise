@@ -12,7 +12,7 @@ uniform vec3 CameraPosition;
 uniform vec3 VolumeOrigin;
 uniform vec3 VolumeSize;
 uniform ivec2 VolumeOffset;
-uniform ivec3 SourceBlock;
+uniform vec3 SourceFaceNormal;
 uniform vec2 FallDirection;
 uniform float TopY;
 uniform float VerticalSpan;
@@ -30,8 +30,6 @@ bool isBlockedVoxel(ivec3 voxel) {
             || voxel.x >= int(VolumeSize.x) || voxel.z >= int(VolumeSize.z)) {
         return true;
     }
-
-    if (all(equal(voxel, SourceBlock))) return false;
 
     // The logical world window moves while the physical 3D texture remains
     // fixed. Translate logical X/Z coordinates into the ring-buffer slots.
@@ -156,10 +154,18 @@ void main() {
     vec3 topCenter = topPosition + (isLeftVertex ? widthAxis : -widthAxis) * 0.5;
     vec3 leftTop = topCenter - widthAxis * 0.5;
     vec3 rightTop = topCenter + widthAxis * 0.5;
-    float leftHit = traceFirstObstruction(leftTop - VolumeOrigin,
-                                          leftTop + rayEndOffset - VolumeOrigin);
-    float rightHit = traceFirstObstruction(rightTop - VolumeOrigin,
-                                           rightTop + rayEndOffset - VolumeOrigin);
+
+    // Start source trajectories a tiny distance outside their emitting face.
+    // This makes the voxel traversal classify the source block according to
+    // the actual wind direction: outward/tangent paths escape, inward paths
+    // immediately hit the source block and are clipped.
+    vec3 traceStartOffset = SourceFaceNormal * 0.001;
+    vec3 leftTraceStart = leftTop + traceStartOffset;
+    vec3 rightTraceStart = rightTop + traceStartOffset;
+    float leftHit = traceFirstObstruction(leftTraceStart - VolumeOrigin,
+                                          leftTraceStart + rayEndOffset - VolumeOrigin);
+    float rightHit = traceFirstObstruction(rightTraceStart - VolumeOrigin,
+                                           rightTraceStart + rayEndOffset - VolumeOrigin);
     if (leftHit < 0.0) leftHit = 1.0;
     if (rightHit < 0.0) rightHit = 1.0;
 
