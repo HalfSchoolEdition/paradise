@@ -147,8 +147,12 @@ void main() {
         ? normalize(vec3(viewDirection.y, 0.0, -viewDirection.x))
         : vec3(1.0, 0.0, 0.0);
 
-    if (length(SourceFaceNormal.xz) > 0.5) {
-        widthAxis = normalize(cross(vec3(0.0, 1.0, 0.0), SourceFaceNormal));
+    if (abs(SourceFaceNormal.x) > 0.5) {
+        // Match renderInternal(): EAST/WEST sheets use the +Z tangent.
+        widthAxis = vec3(0.0, 0.0, 1.0);
+    } else if (abs(SourceFaceNormal.z) > 0.5) {
+        // NORTH/SOUTH sheets use the +X tangent.
+        widthAxis = vec3(1.0, 0.0, 0.0);
     }
 
     vec3 rayEndOffset = vec3(
