@@ -41,12 +41,33 @@ bool isBlockedVoxel(ivec3 voxel) {
     return texelFetch(Sampler1, textureVoxel, 0).r > 0.5;
 }
 
-// Returns the segment parameter at the first occupied voxel, or -1 when the
-// segment is unobstructed. Amanatides-Woo traversal visits each crossed voxel
-// and computes each voxel-entry parameter directly; no fixed-step sampling or
-// binary refinement is necessary.
-float traceFirstObstruction(vec3 startPosition, vec3 endPosition) {
+// Traverses the complete source-to-vertex segment. Every occupied voxel
+// contributes a lateral offset based on the distance needed to move the
+// actual intersection point out of that voxel in the inward direction.
+// Returns true once the accumulated offset consumes the entire quad width.
+float distanceToExitVoxel(vec3 point, ivec3 voxel, vec3 inwardDirection) {
+    float distance = 1.0e30;
+
+    if (inwardDirection.x > 1.0e-6) {
+        distance = min(distance, (float(voxel.x + 1) - point.x) / inwardDirection.x);
+    } else if (inwardDirection.x < -1.0e-6) {
+        distance = min(distance, (float(voxel.x) - point.x) / inwardDirection.x);
+    }
+
+    if (inwardDirection.z > 1.0e-6) {
+        distance = min(distance, (float(voxel.z + 1) - point.z) / inwardDirection.z);
+    } else if (inwardDirection.z < -1.0e-6) {
+        distance = min(distance, (float(voxel.z) - point.z) / inwardDirection.z);
+    }
+
+    return max(distance, 0.0);
+}
+
+bool traceCumulativeClip(vec3 startPosition, vec3 endPosition,
+                         vec3 widthAxis, float inwardSign,
+                         out float accumulatedOffset) {
     vec3 ray = endPosition - startPosition;
+    vec3 inwardDirection = widthAxis * inwardSign;
 
     ivec3 stepDirection = ivec3(
         ray.x > 0.0 ? 1 : (ray.x < 0.0 ? -1 : 0),
@@ -55,9 +76,6 @@ float traceFirstObstruction(vec3 startPosition, vec3 endPosition) {
     );
 
     ivec3 voxel = ivec3(floor(startPosition));
-
-    // When starting exactly on a voxel boundary and travelling in the
-    // negative direction, the ray enters the voxel on the negative side at t=0.
     if (stepDirection.x < 0 && startPosition.x == floor(startPosition.x)) voxel.x--;
     if (stepDirection.y < 0 && startPosition.y == floor(startPosition.y)) voxel.y--;
     if (stepDirection.z < 0 && startPosition.z == floor(startPosition.z)) voxel.z--;
@@ -80,23 +98,34 @@ float traceFirstObstruction(vec3 startPosition, vec3 endPosition) {
         stepDirection.z == 0 ? 1.0e30 : (nextBoundary.z - startPosition.z) / ray.z
     );
 
+    accumulatedOffset = 0.0;
     float progress = 0.0;
 
-    // Paradise's maximum weather path is bounded by its 96-block build height.
-    // Even with a 45-degree slant, 512 iterations comfortably cover every
-    // voxel crossed in X, Y, and Z.
+    // Visit every voxel along this vertex's own segment, continuing after
+    // each obstruction so multiple blocks cumulatively clip the same edge.
     for (int i = 0; i < 512; ++i) {
+        float nextProgress = min(tMax.x, min(tMax.y, tMax.z));
+        float segmentEnd = min(nextProgress, 1.0);
+
         if (isBlockedVoxel(voxel)) {
-            return progress;
+            // Use an interior point from this ray/voxel intersection. The
+            // required lateral displacement is the distance from that point
+            // to the voxel's exit face in this vertex's inward direction.
+            float intersectionProgress = (progress + segmentEnd) * 0.5;
+            vec3 intersectionPoint = startPosition + ray * intersectionProgress;
+            accumulatedOffset += distanceToExitVoxel(
+                intersectionPoint, voxel, inwardDirection
+            ) + 0.001;
+
+            if (accumulatedOffset >= 1.0) {
+                return true;
+            }
         }
 
-        float nextProgress = min(tMax.x, min(tMax.y, tMax.z));
         if (nextProgress > 1.0 || nextProgress >= 1.0e29) {
             break;
         }
 
-        // Advance every axis tied at the same boundary. This avoids
-        // direction-dependent gaps when the ray crosses an edge or corner.
         const float tieEpsilon = 1.0e-7;
         if (tMax.x <= nextProgress + tieEpsilon) {
             voxel.x += stepDirection.x;
@@ -114,7 +143,7 @@ float traceFirstObstruction(vec3 startPosition, vec3 endPosition) {
         progress = nextProgress;
     }
 
-    return -1.0;
+    return false;
 }
 
 void main() {
@@ -155,47 +184,44 @@ void main() {
         widthAxis = vec3(1.0, 0.0, 0.0);
     }
 
-    // Every corner is clipped along its own actual source-to-vertex segment.
-    // In particular, the top corners have a zero-length path while the bottom
-    // corners trace the complete projected rain trajectory.
+    // Trace this vertex's complete path back toward its source. Each
+    // obstructed voxel contributes a geometry-derived inward offset; unlike
+    // first-hit clipping, traversal continues and accumulates every hit.
     float vertexProgress = verticalDistance / max(VerticalSpan, 1.0e-6);
-    float ownHit = 1.0;
-    float oppositeHit = 1.0;
+    float ownOffset = 0.0;
+    float oppositeOffset = 0.0;
 
     if (vertexProgress > 1.0e-5) {
-        // Start just outside a source face. This lets wind directed back into
-        // the emitting block hit that block, without treating the face itself
-        // as an obstruction for outward-moving rain.
         vec3 traceStartOffset = SourceFaceNormal * 0.001;
         vec3 ownTraceStart = topPosition + traceStartOffset;
         vec3 ownTraceEnd = worldPosition + traceStartOffset;
 
-        ownHit = traceFirstObstruction(
+        float ownInwardSign = isLeftVertex ? 1.0 : -1.0;
+        bool ownFullyBlocked = traceCumulativeClip(
             ownTraceStart - VolumeOrigin,
-            ownTraceEnd - VolumeOrigin
+            ownTraceEnd - VolumeOrigin,
+            widthAxis,
+            ownInwardSign,
+            ownOffset
         );
-        if (ownHit < 0.0) ownHit = 1.0;
 
-        // Trace the corresponding corner on the opposite side as well. This
-        // lets every invocation make the same whole-quad collapse decision.
-        float oppositeSign = isLeftVertex ? 1.0 : -1.0;
-        vec3 oppositeTop = topPosition + widthAxis * oppositeSign;
-        vec3 oppositePosition = worldPosition + widthAxis * oppositeSign;
-        vec3 oppositeTraceStart = oppositeTop + traceStartOffset;
-        vec3 oppositeTraceEnd = oppositePosition + traceStartOffset;
+        // Evaluate the other edge too, so every invocation makes the same
+        // decision about whether cumulative clipping has collapsed the quad.
+        float oppositeInwardSign = -ownInwardSign;
+        vec3 oppositeShift = widthAxis * (isLeftVertex ? 1.0 : -1.0);
+        vec3 oppositeTraceStart = topPosition + oppositeShift + traceStartOffset;
+        vec3 oppositeTraceEnd = worldPosition + oppositeShift + traceStartOffset;
 
-        oppositeHit = traceFirstObstruction(
+        bool oppositeFullyBlocked = traceCumulativeClip(
             oppositeTraceStart - VolumeOrigin,
-            oppositeTraceEnd - VolumeOrigin
+            oppositeTraceEnd - VolumeOrigin,
+            widthAxis,
+            oppositeInwardSign,
+            oppositeOffset
         );
-        if (oppositeHit < 0.0) oppositeHit = 1.0;
 
-        // Each blocked corner moves inward by the fraction of its own path
-        // that lies beyond the first obstructed voxel. If the two insets meet,
-        // the quad has collapsed and all four vertices are sent off-screen.
-        float ownInset = (1.0 - ownHit) * vertexProgress;
-        float oppositeInset = (1.0 - oppositeHit) * vertexProgress;
-        if (ownInset + oppositeInset >= 1.0) {
+        if (ownFullyBlocked || oppositeFullyBlocked
+                || ownOffset + oppositeOffset >= 1.0) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
             texCoord0 = UV0;
             vertexColor = Color;
@@ -203,14 +229,8 @@ void main() {
             return;
         }
 
-        if (ownHit < 1.0) {
-            // Stop this vertex at its own first obstructed voxel, then push it
-            // toward the interior of the quad (left -> right, right -> left).
-            float safeHit = max(0.0, ownHit - 0.001 / max(vertexProgress, 1.0e-6));
-            worldPosition = mix(topPosition, worldPosition, safeHit);
-            float inwardDistance = (1.0 - ownHit) * vertexProgress;
-            worldPosition += widthAxis * (isLeftVertex ? inwardDistance : -inwardDistance);
-        }
+        // Apply the sum of all per-voxel intersection offsets to this vertex.
+        worldPosition += widthAxis * ownInwardSign * ownOffset;
     }
 
     vec3 cameraRelativePosition = worldPosition - CameraPosition;
