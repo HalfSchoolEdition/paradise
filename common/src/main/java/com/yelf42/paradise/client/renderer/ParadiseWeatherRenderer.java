@@ -108,7 +108,6 @@ public final class ParadiseWeatherRenderer {
             double fallX = fall.x();
             double fallZ = fall.y();
 
-            boolean emittedSource = false;
             for (Direction face : Direction.values()) {
                 if (!DigitalSkyBlock.isFaceVisible(state, face)) continue;
 
@@ -132,7 +131,6 @@ public final class ParadiseWeatherRenderer {
 
                 renderProjection(lightTexture, level, partialTick, cameraX, cameraY, cameraZ,
                         weather, source, face, sourceY, span);
-                emittedSource = true;
             }
 
             // A source with no visible, directionally eligible face is fully
@@ -175,7 +173,7 @@ public final class ParadiseWeatherRenderer {
 
     public static void render(LightTexture lightTexture, ClientLevel level, float partialTick, double cameraX, double cameraY, double cameraZ, WeatherSettings settings, boolean isProjection) {
         renderInternal(lightTexture, level, partialTick, cameraX, cameraY, cameraZ, settings, isProjection,
-                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null);
+                cameraY + RENDER_RADIUS, RENDER_RADIUS * 2.0D, null, null);
     }
 
     private static void renderInternal(LightTexture lightTexture, ClientLevel level, float partialTick,
