@@ -3,6 +3,7 @@ package com.yelf42.paradise.client.renderer;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,7 @@ public final class WeatherObstructionTexture {
     private static final Set<Long> DIRTY_CHUNKS = ConcurrentHashMap.newKeySet();
     private static final Set<Long> INITIALIZED_EMPTY_CHUNKS = new HashSet<>();
     private static final Set<BlockPos> SKY_BLOCKS = new HashSet<>();
+    private static final Set<BlockPos> SKY_BLOCKS_VIEW = Collections.unmodifiableSet(SKY_BLOCKS);
 
     private static ClientLevel cachedLevel;
     private static int originChunkX;
@@ -49,6 +51,7 @@ public final class WeatherObstructionTexture {
     private static int minY;
     private static int height;
     private static int textureId;
+    private static ByteBuffer chunkUploadBuffer;
 
     private WeatherObstructionTexture() {}
 
@@ -123,6 +126,7 @@ public final class WeatherObstructionTexture {
                     if (previous != null) {
                         CHUNKS.remove(key);
                         SKY_BLOCKS.removeAll(previous.skyBlocks);
+                        INITIALIZED_EMPTY_CHUNKS.add(key);
                         uploadOpaqueChunk(chunkX, chunkZ);
                     } else if (INITIALIZED_EMPTY_CHUNKS.add(key)) {
                         // A newly-entered unloaded chunk must overwrite the
@@ -210,30 +214,31 @@ public final class WeatherObstructionTexture {
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30_R8, WIDTH, height, WIDTH, 0,
                 GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, opaque);
+        chunkUploadBuffer = BufferUtils.createByteBuffer(16 * height * 16);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
     }
 
     private static void uploadChunk(int chunkX, int chunkZ, byte[] occupied) {
-        ByteBuffer pixels = BufferUtils.createByteBuffer(occupied.length);
-        pixels.put(occupied).flip();
-        uploadChunkBuffer(chunkX, chunkZ, pixels);
+        chunkUploadBuffer.clear();
+        chunkUploadBuffer.put(occupied).flip();
+        uploadChunkBuffer(chunkX, chunkZ);
     }
 
     private static void uploadOpaqueChunk(int chunkX, int chunkZ) {
-        ByteBuffer pixels = BufferUtils.createByteBuffer(16 * height * 16);
-        for (int i = 0; i < 16 * height * 16; i++) pixels.put((byte) 0xFF);
-        pixels.flip();
-        uploadChunkBuffer(chunkX, chunkZ, pixels);
+        chunkUploadBuffer.clear();
+        for (int i = 0; i < 16 * height * 16; i++) chunkUploadBuffer.put((byte) 0xFF);
+        chunkUploadBuffer.flip();
+        uploadChunkBuffer(chunkX, chunkZ);
     }
 
-    private static void uploadChunkBuffer(int chunkX, int chunkZ, ByteBuffer pixels) {
+    private static void uploadChunkBuffer(int chunkX, int chunkZ) {
         int textureX = Math.floorMod(chunkX - originChunkX + ringOffsetX, CHUNK_DIAMETER) * 16;
         int textureZ = Math.floorMod(chunkZ - originChunkZ + ringOffsetZ, CHUNK_DIAMETER) * 16;
 
         GL13.glActiveTexture(GL13.GL_TEXTURE1);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, textureId);
         GL12.glTexSubImage3D(GL12.GL_TEXTURE_3D, 0, textureX, 0, textureZ,
-                16, height, 16, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, pixels);
+                16, height, 16, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, chunkUploadBuffer);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
     }
 
@@ -241,7 +246,7 @@ public final class WeatherObstructionTexture {
 
     /** Digital Sky blocks discovered in the currently cached chunk window. */
     public static Set<BlockPos> skyBlocks() {
-        return Set.copyOf(SKY_BLOCKS);
+        return SKY_BLOCKS_VIEW;
     }
 
     public static float originX() { return originChunkX * 16.0F; }
@@ -265,6 +270,7 @@ public final class WeatherObstructionTexture {
         ringOffsetZ = 0;
         minY = 0;
         height = 0;
+        chunkUploadBuffer = null;
         CHUNKS.clear();
         DIRTY_CHUNKS.clear();
         INITIALIZED_EMPTY_CHUNKS.clear();
