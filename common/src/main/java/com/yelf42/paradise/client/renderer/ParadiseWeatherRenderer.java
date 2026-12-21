@@ -150,8 +150,8 @@ public final class ParadiseWeatherRenderer {
                         weather, true, sourceY, span, source, face, true);
             }
 
-            // A source with no visible, directionally eligible face is fully
-            // occluded for this weather direction and never reaches rendering.
+            // Sources with no visible face aligned with the precipitation
+            // direction emit nothing for this weather configuration.
         }
     }
 
