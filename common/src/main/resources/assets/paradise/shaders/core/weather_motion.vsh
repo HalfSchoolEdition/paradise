@@ -142,9 +142,13 @@ void main() {
     cameraColumn += (isLeftVertex ? initialWidth : -initialWidth) * 0.5;
     vec2 viewDirection = cameraColumn - CameraPosition.xz;
     float viewLength = length(viewDirection);
-    vec3 widthAxis = viewLength > 1.0e-5
+    vec3 billboardWidthAxis = viewLength > 1.0e-5
         ? normalize(vec3(viewDirection.y, 0.0, -viewDirection.x))
         : vec3(1.0, 0.0, 0.0);
+    vec3 faceWidthAxis = normalize(cross(vec3(0.0, 1.0, 0.0), SourceFaceNormal));
+    vec3 widthAxis = length(SourceFaceNormal.xz) > 0.5
+        ? faceWidthAxis
+        : billboardWidthAxis;
 
     // Trace both complete edge trajectories, rather than stopping each
     // vertex independently at its own current height.
