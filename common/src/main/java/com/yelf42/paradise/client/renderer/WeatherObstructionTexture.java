@@ -1,7 +1,6 @@
 package com.yelf42.paradise.client.renderer;
 
 import java.nio.ByteBuffer;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -35,7 +34,6 @@ public final class WeatherObstructionTexture {
     private static final int CHUNK_RADIUS = 7;
     private static final int CHUNK_DIAMETER = CHUNK_RADIUS * 2 + 1;
     private static final int WIDTH = CHUNK_DIAMETER * 16;
-    private static final int CHUNK_BYTES = 16 * 16;
 
     private static final Map<Long, ChunkSnapshot> CHUNKS = new HashMap<>();
     private static final Set<Long> DIRTY_CHUNKS = new HashSet<>();
@@ -208,7 +206,7 @@ public final class WeatherObstructionTexture {
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
         GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30_R8, WIDTH, height, WIDTH, 0,
                 GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, opaque);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
