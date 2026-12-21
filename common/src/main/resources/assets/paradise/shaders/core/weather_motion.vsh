@@ -119,18 +119,50 @@ void main() {
         worldPosition.z - FallDirection.y * verticalDistance
     );
 
-    // DDA operates in occupancy-texture voxel coordinates. The origin is
-    // subtracted once, so its integer cells correspond directly to texelFetch.
-    vec3 localTopPosition = topPosition - VolumeOrigin;
-    vec3 localWorldPosition = worldPosition - VolumeOrigin;
-    float hit = traceFirstObstruction(localTopPosition, localWorldPosition);
+    // Match the CPU billboard basis: the quad width is perpendicular to the
+    // horizontal camera-to-rain-column direction, not radial around its source.
+    vec2 cameraColumn = worldPosition.xz
+        + FallDirection * (worldPosition.y - CameraPosition.y);
+    vec2 viewDirection = cameraColumn - CameraPosition.xz;
+    float viewLength = length(viewDirection);
+    vec3 widthAxis = viewLength > 1.0e-5
+        ? normalize(vec3(viewDirection.y, 0.0, -viewDirection.x))
+        : vec3(1.0, 0.0, 0.0);
 
-    if (hit >= 0.0) {
-        // Back the vertex off by a tiny world-space epsilon so it stays on the
-        // visible side of the obstruction rather than z-fighting its boundary.
-        float rayLength = length(localWorldPosition - localTopPosition);
-        float safeHit = max(0.0, hit - 0.001 / max(rayLength, 1.0e-6));
-        worldPosition = topPosition + (worldPosition - topPosition) * safeHit;
+    // Trace both complete edge trajectories, rather than stopping each
+    // vertex independently at its own current height.
+    vec3 rayEndOffset = vec3(FallDirection.x * VerticalSpan,
+                             -VerticalSpan,
+                             FallDirection.y * VerticalSpan);
+    vec3 leftTop = topPosition - widthAxis * 0.5;
+    vec3 rightTop = topPosition + widthAxis * 0.5;
+    float leftHit = traceFirstObstruction(leftTop - VolumeOrigin,
+                                          leftTop + rayEndOffset - VolumeOrigin);
+    float rightHit = traceFirstObstruction(rightTop - VolumeOrigin,
+                                           rightTop + rayEndOffset - VolumeOrigin);
+    if (leftHit < 0.0) leftHit = 1.0;
+    if (rightHit < 0.0) rightHit = 1.0;
+
+    // Each edge moves inward by the amount of its blocked travel. If the
+    // resulting edges meet or cross, every vertex rejects the whole quad.
+    if (leftHit + rightHit <= 1.0e-4) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        texCoord0 = UV0;
+        vertexColor = Color;
+        lightMapColor = vec2(UV2) / 256.0;
+        return;
+    }
+
+    bool isLeftVertex = UV0.x < 1.0;
+    float ownHit = isLeftVertex ? leftHit : rightHit;
+
+    if (verticalDistance / max(VerticalSpan, 1.0e-6) > ownHit) {
+        // Stop the vertex at the first obstructed voxel, then pull it toward
+        // the opposite edge. The opposite edge uses the mirrored displacement.
+        float safeHit = max(0.0, ownHit - 0.001 / max(VerticalSpan, 1.0e-6));
+        worldPosition = topPosition + rayEndOffset * safeHit;
+        float inward = 1.0 - ownHit;
+        worldPosition += widthAxis * (isLeftVertex ? inward : -inward);
     }
 
     vec3 cameraRelativePosition = worldPosition - CameraPosition;
